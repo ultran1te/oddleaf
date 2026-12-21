@@ -35,21 +35,16 @@ function formatRelOffset(deltaMs: number): string {
   return `${sign}${sec >= 10 ? sec.toFixed(0) : sec.toFixed(1)} s`;
 }
 
-/**
- * Selects the tight burst cluster around anchorTsMs (±10 s) so an unrelated
- * earlier benign request (-32 s) never squishes a 4-second burst into 10% of the ruler.
- */
+// Follow the sequence in both directions. A long pause separates unrelated traffic.
 export function selectBurstCluster(items: RelatedRequestRow[], anchorTsMs: number): RelatedRequestRow[] {
-  if (items.length <= 2) return items;
-  const near = items.filter((r) => Math.abs(r.timestamp_ms - anchorTsMs) <= 10_000);
-  if (near.length >= 2) {
-    const nearErrorsOrAlert = near.filter(
-      (r) => r.status_code >= 400 || r.relation === 'this_alert' || r.relation === 'earlier_alert' || r.relation === 'later_alert'
-    );
-    if (nearErrorsOrAlert.length >= 2) return nearErrorsOrAlert;
-    return near;
-  }
-  return items;
+  const sorted = [...items].sort((a, b) => a.timestamp_ms - b.timestamp_ms);
+  const anchor = sorted.findIndex(row => row.timestamp_ms === anchorTsMs);
+  if (anchor < 0) return sorted;
+  let first = anchor;
+  let last = anchor;
+  while (first > 0 && sorted[first].timestamp_ms - sorted[first - 1].timestamp_ms <= 10_000) first--;
+  while (last + 1 < sorted.length && sorted[last + 1].timestamp_ms - sorted[last].timestamp_ms <= 10_000) last++;
+  return last > first ? sorted.slice(first, last + 1) : sorted;
 }
 
 /**

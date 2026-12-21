@@ -1863,3 +1863,22 @@ pre.code-dark { padding: 14px; font-family: var(--font-mono); font-size: 12px; l
     gap: 4px;
   }
 }
+
+.session-reach {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 13px 0;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--border-rule);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.session-reach strong { font-weight: 600; letter-spacing: -.2px; }
+.reach-caption { margin-top: 4px; font-size: 13px; color: var(--ink-secondary); }
+.reach-bars { display: flex; align-items: end; height: 38px; gap: 4px; }
+.reach-bars span { width: 13px; border-radius: 2px 2px 0 0; background: var(--plum); opacity: .55; }
+.reach-bars span:last-child { opacity: 1; }
+.reach-bars span.rise { background: var(--coral); }

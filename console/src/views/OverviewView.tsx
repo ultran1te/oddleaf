@@ -1,9 +1,9 @@
+import { sampleName } from '../lib/display';
 import React, { useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../lib/api';
 import type {
   AlertEvent,
   AnalyticsResponse,
-  DateRangeKey,
   IdentityCoverageResponse,
   OverviewState,
   ThemeMode,
@@ -45,14 +45,6 @@ interface OverviewViewProps {
 }
 
 const SEV_RANK: Record<string, number> = { critical: 4, high: 3, medium: 2, low: 1 };
-
-const RANGE_LABELS: Record<DateRangeKey, string> = {
-  '15m': 'Last 15 minutes',
-  '1h': 'Last hour',
-  '6h': 'Last 6 hours',
-  '24h': 'Last 24 hours',
-  '7d': 'Last 7 days',
-};
 
 function formatAge(seconds: number | null | undefined): string {
   if (seconds === null || seconds === undefined || Number.isNaN(seconds)) return 'No requests yet';
@@ -101,17 +93,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
   onNavigate,
 }) => {
   const [alertFilter, setAlertFilter] = useState<'unreviewed' | 'all' | 'reviewed'>('unreviewed');
-  const [trafficRange, setTrafficRange] = useState<DateRangeKey>('1h');
-  const [rangeAnalytics, setRangeAnalytics] = useState<AnalyticsResponse | null>(null);
   const [identityCov, setIdentityCov] = useState<IdentityCoverageResponse | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    void apiGet<AnalyticsResponse>(`/v1/analytics?range=${trafficRange}`)
-      .then((res) => {
-        if (!cancelled) setRangeAnalytics(res);
-      })
-      .catch(() => {});
     void apiGet<IdentityCoverageResponse>('/v1/identity/coverage')
       .then((res) => {
         if (!cancelled) setIdentityCov(res);
@@ -120,7 +105,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [trafficRange]);
+  }, []);
 
   // Single quiet contextual impairment link ONLY when an identity source is impaired!
   const impairedSourceNotice = useMemo(() => {
@@ -202,15 +187,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     return <SkeletonOverview theme={theme} />;
   }
 
-  const baseAnalytics = analytics ?? rangeAnalytics;
-  const trafficAnalytics = rangeAnalytics ?? analytics;
 
-  const totalEvents = baseAnalytics?.total_events_ingested ?? 0;
+  const totalEvents = analytics?.total_events_ingested ?? 0;
   const unreviewedCount = unreviewedAlerts.length;
-  const secSinceLast = baseAnalytics?.seconds_since_last_event;
+  const secSinceLast = analytics?.seconds_since_last_event;
 
   const state: OverviewState =
-    baseAnalytics?.overview_state ??
+    analytics?.overview_state ??
     (totalEvents === 0
       ? 'first_run'
       : typeof secSinceLast === 'number' && secSinceLast > 900
@@ -219,10 +202,10 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
           ? 'active_incident'
           : 'quiet');
 
-  const services = trafficAnalytics?.active_services ?? baseAnalytics?.active_services ?? [];
+  const services = analytics?.active_services ?? [];
   const svcNames = services.map((s) => s.service).join(', ') || 'deployment';
 
-  const routesSum = trafficAnalytics?.routes_summary ?? baseAnalytics?.routes_summary ?? {
+  const routesSum = analytics?.routes_summary ?? {
     total: 0,
     baselined: 0,
     learning: 0,
@@ -231,13 +214,13 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
     .filter((s) => (s.routes_learning ?? Math.max(0, s.routes_learned - (s.routes_baselined ?? s.routes_learned))) > 0)
     .map((s) => s.service);
 
-  const idCov = trafficAnalytics?.identity_coverage ?? baseAnalytics?.identity_coverage;
+  const idCov = analytics?.identity_coverage;
   const unattributedCount =
     idCov?.unattributed_requests ??
     (idCov ? Math.max(0, idCov.total_requests - idCov.authenticated_requests) : 0);
   const totalRequestsInCoverage = idCov?.total_requests ?? totalEvents;
 
-  const destSum = baseAnalytics?.destinations_summary ?? {
+  const destSum = analytics?.destinations_summary ?? {
     total: 0,
     enabled: 0,
     last_accepted_ms: null,
@@ -318,7 +301,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
         >
           <span>
             No requests observed for {Math.max(1, Math.round((secSinceLast ?? 60) / 60))} minutes (last request{' '}
-            {baseAnalytics?.last_event_ts_ms ? `${formatUtcTime(baseAnalytics.last_event_ts_ms)} UTC` : 'unknown'} ·{' '}
+            {analytics?.last_event_ts_ms ? `${formatUtcTime(analytics.last_event_ts_ms)} UTC` : 'unknown'} ·{' '}
             {svcNames}). Silence does not mean traffic is safe.
           </span>
           <button type="button" className="receipt-strip-btn" onClick={() => onNavigate('coverage')}>
@@ -469,12 +452,12 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
                           <strong style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{a.service}</strong>
                           {tenant ? (
                             <span className="mono" style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>
-                              {' '}· {tenant}
+                              {' '}· {sampleName(tenant) ?? tenant}
                             </span>
                           ) : null}
                         </div>
                         <div className="mono" style={{ fontSize: 12.5, color: 'var(--ink-secondary)', marginTop: 2 }}>
-                          {a.actor_id}
+                          {sampleName(a.signals?.principal_id) ?? a.actor_id}
                         </div>
                       </td>
                       <td style={{ verticalAlign: 'top', paddingTop: 12, paddingBottom: 12, whiteSpace: 'nowrap' }}>
@@ -498,26 +481,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
       {/* SECTION 2: TRAFFIC (Matches Oddleaf-Activity-{light,dark}.png with Vernier Tick Cells) */}
       <section aria-label="Traffic">
         <div className="section-bar" style={{ marginBottom: 14 }}>
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
-            <h2 className="decision-title" style={{ fontSize: 21 }}>Traffic</h2>
-            <span className="sep-pipe" aria-hidden="true" />
-            <div className="quiet-select-wrap">
-              <select
-                className="quiet-select"
-                aria-label="Observed traffic time range"
-                value={trafficRange}
-                onChange={(e) => setTrafficRange(e.target.value as DateRangeKey)}
-                style={{ color: 'var(--ink-secondary)' }}
-              >
-                {(Object.keys(RANGE_LABELS) as DateRangeKey[]).map((k) => (
-                  <option key={k} value={k}>
-                    {RANGE_LABELS[k]}
-                  </option>
-                ))}
-              </select>
-              <ChevronDownIcon size={12} />
-            </div>
-          </div>
+          <h2 className="decision-title" style={{ fontSize: 21 }}>Traffic totals</h2>
 
           <button type="button" className="text-action" style={{ fontWeight: 500 }} onClick={() => onNavigate('coverage')}>
             <span>Coverage</span>
@@ -541,7 +505,7 @@ export const OverviewView: React.FC<OverviewViewProps> = ({
               {services.length === 0 ? (
                 <tr>
                   <td colSpan={6} style={{ color: 'var(--ink-muted)', padding: '14px 0' }}>
-                    No requests observed in {RANGE_LABELS[trafficRange].toLowerCase()}.
+                    No requests observed yet.
                   </td>
                 </tr>
               ) : (

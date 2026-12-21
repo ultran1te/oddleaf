@@ -1,23 +1,23 @@
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/oddleaf.png">
-  <img alt="Oddleaf · Behavioral alerts for APIs. One account moves from one tenant to twelve." src="docs/assets/oddleaf.gif" width="100%">
+  <img alt="Oddleaf flags a change in account activity. Mira usually opens invoices for one customer. When she opens invoices for twelve customers in 30 seconds, her team gets an alert and a timeline." src="docs/assets/oddleaf.gif" width="100%">
 </picture>
 
 # Oddleaf
 
-**An API token can be valid and still be in the wrong hands.**
+**Self-hosted behavioral alerts for web apps and APIs.**
 
-A support account usually reads invoices for one customer. Today it reads invoices for twelve. Every request returns `200 OK`. Which customers were affected? Has this account ever done that before?
+Mira works in support. She usually opens invoices for one customer at a time. Today her account reaches twelve customers in 30 seconds. Every request returns `200 OK`. Which customers were affected? Has this account ever done that before?
 
-Oddleaf watches API traffic on your infrastructure, learns how accounts and routes usually behave, and alerts you when that pattern changes. Open an alert to see the requests behind it, follow the actor across routes, and decide what to do next.
+Oddleaf learns what normal activity looks like from the HTTP request metadata your proxy sends. When an account or route breaks its usual pattern, Oddleaf alerts your team. Open the alert to see what changed and follow the requests across your application.
 
-The default integration reads a copy of access metadata from Envoy. **Oddleaf never decides whether a request is allowed.** Your team owns the response.
+The default integration reads Envoy access logs and skips common static assets and health checks. **Oddleaf never decides whether a request is allowed.** Your team owns the response.
 
 [Try the demo](#try-the-demo) · [Connect a gateway](examples/identity/README.md) · [Set up Keycloak](docs/keycloak.md) · [Run it safely](docs/operations.md) · [Evaluate detection quality](docs/evaluation.md)
 
 ## Try the demo
 
-You need Docker with Compose v2, Git, Make and curl. The demo runs on your machine with synthetic requests. No accounts, API keys or hosted services are required.
+You need Docker with Compose v2, Git and Make. The demo runs on your machine with synthetic requests. No accounts, API keys or hosted services are required.
 
 ```sh
 git clone https://github.com/ultran1te/oddleaf.git
@@ -26,13 +26,15 @@ make up
 make demo
 ```
 
-Open [Oddleaf](http://127.0.0.1:8000/) and select **Alerts → Sequential ID scanning**. Give the collector a few seconds to flush the batch.
+Follow the link printed by `make demo`, or open [Alerts](http://127.0.0.1:8000/?view=alerts) and select the **Medium** alert for Mira Chen.
 
-1. **Read the evidence.** Eight requests walk through consecutive invoice IDs. Every response succeeds.
-2. **Select View trace.** Check the surrounding requests. A batch export and an unauthorized scan can look alike.
-3. **Check the account.** It says *Unresolved*. The demo sends traffic metadata alone. [Add a verified identity source](docs/keycloak.md) to connect activity to a person or service.
+1. **What triggered it?** The account requested consecutive invoice IDs. Oddleaf raised a low alert on the sixth request and a medium alert on the twelfth.
+2. **Who was affected?** Read the Customer column. All twelve requests succeeded, from Pine Studio to Field Supply. The local **Demo inbox** received both alerts.
+3. **Was this normal?** Select **View trace** to explore all 42 requests. In each of the ten earlier sessions, Mira's account reached just one customer.
 
-![Oddleaf alert showing the eight successful invoice requests, their timing, and the missing identity evidence](docs/assets/investigation.png)
+![Mira’s alert shows twelve customers in 30 seconds, a comparison with ten earlier sessions and the requests behind both alerts](docs/assets/investigation.png)
+
+The demo uses a fictional application to send identity and invoice ownership alongside request metadata. That extra evidence explains the scope of the alert. Proxy logs alone generally can’t tell you who owns an invoice. [Try the proxy-only example](docs/operations.md#local-demo) to compare.
 
 Run `make down` to stop the stack. Demo data stays in Docker volumes. For a fresh start, run `docker compose -f sandbox/docker-compose.yml down --volumes`. This deletes the demo data.
 

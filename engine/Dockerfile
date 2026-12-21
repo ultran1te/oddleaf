@@ -6,7 +6,8 @@ WORKDIR /console
 COPY console/package.json console/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY console/ ./
-RUN npm run build
+ARG CONSOLE_MODE=production
+RUN npm run build -- --mode "$CONSOLE_MODE"
 
 # Stage 2: Lean ARM64/AMD64-friendly Python 3.13 + uv non-root runtime
 FROM ghcr.io/astral-sh/uv:python3.13-bookworm-slim AS runtime

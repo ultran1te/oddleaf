@@ -1,3 +1,5 @@
+import { SessionReach } from '../components/SessionReach';
+import { sampleName, ownerLabel } from '../lib/display';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 import type {
@@ -680,6 +682,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
   }, [routingRules]);
 
   const relatedItems = context?.related_requests?.items ?? [];
+  const showOwners = relatedItems.some(row => !!row.resource_owner_tenant);
   const totalRelated = context?.related_requests?.total_related_count ?? relatedItems.length;
   const relatedHeading = deriveRelatedHeading(context);
   const showRelatedExpanded = !routingOpen || relatedExpandedDuringRouting;
@@ -884,7 +887,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     ) : null}
                   </div>
                   <div className="queue-row-meta">
-                    {a.service} · {a.actor_id}
+                    {a.service} · {sampleName(a.signals?.principal_id) ?? a.actor_id}
                     {a.verdict && a.verdict !== 'open' ? ` · ${VERDICT_LABELS[a.verdict] ?? a.verdict}` : ''}
                   </div>
                 </button>
@@ -959,6 +962,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
               <div className="detail-top-meta">
                 <div style={{ display: 'inline-flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <PriorityGlyph severity={effectiveAlert.severity} showLabel />
+                  {sampleName(principalId) && <span style={{color: 'var(--plum)'}}>Synthetic demo</span>}
                   <span aria-hidden="true" style={{ color: 'var(--ink-muted)' }}>·</span>
                   <span style={{ color: 'var(--ink-primary)', fontWeight: 500 }}>{effectiveAlert.service}</span>
                   <span aria-hidden="true" style={{ color: 'var(--ink-muted)' }}>·</span>
@@ -984,7 +988,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     className="identity-link"
                     onClick={() => onOpenIdentity(effectiveAlert.service, effectiveAlert.actor_id)}
                   >
-                    <span>{principalId ?? effectiveAlert.actor_id}</span>
+                    <span title={principalId ?? undefined}>{sampleName(principalId) ?? principalId ?? effectiveAlert.actor_id}</span>
                     <ArrowUpRightIcon size={12} />
                   </button>
                   {principalId && principalId !== effectiveAlert.actor_id ? (
@@ -999,7 +1003,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     <>
                       <span className="sep-pipe" aria-hidden="true" />
                       <span className="mono" style={{ color: 'var(--ink-secondary)', fontSize: 12.5 }}>
-                        actor org {tenant}
+                        actor org {sampleName(tenant) ?? tenant}
                       </span>
                     </>
                   ) : null}
@@ -1007,7 +1011,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                     <>
                       <span className="sep-pipe" aria-hidden="true" />
                       <span className="mono" style={{ color: 'var(--plum)', fontSize: 12.5, fontWeight: 500 }}>
-                        resource owner {resourceOwnerTenant}
+                        resource owner {sampleName(resourceOwnerTenant) ?? resourceOwnerTenant}
                       </span>
                     </>
                   ) : null}
@@ -1047,6 +1051,8 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                   </div>
                 ) : null}
               </div>
+
+              {context?.owner_activity && <SessionReach activity={context.owner_activity} />}
 
               {/* Inline Routing Inspection (Preview only · Nothing sent) */}
               {routingOpen ? (
@@ -1312,6 +1318,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                             <th>Time (UTC)</th>
                             <th>Method</th>
                             <th>Path</th>
+                            {showOwners && <th>Customer</th>}
                             <th className="right">Status</th>
                             <th className="right" style={{ paddingRight: 10 }}>Size</th>
                             <th style={{ paddingLeft: 18 }}>Context</th>
@@ -1381,6 +1388,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
                                     {split.leaf}
                                   </span>
                                 </td>
+                                {showOwners && <td title={req.resource_owner_tenant ?? undefined}>{ownerLabel(req.resource_owner_tenant)}</td>}
                                 <td
                                   className="num-right-mono"
                                   style={{

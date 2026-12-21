@@ -1,3 +1,4 @@
+import { sampleName } from '../lib/display';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet } from '../lib/api';
 import type {
@@ -142,7 +143,7 @@ export const IdentitiesView: React.FC<IdentitiesViewProps> = ({
         if (tierFilter === 'flagged' && a.alert_count <= 0) return false;
         if (tierFilter !== 'all' && tierFilter !== 'flagged' && mat !== tierFilter) return false;
         if (q) {
-          const hay = `${a.actor_id} ${a.verified_principal_id ?? ''} ${(a.credential_ids ?? []).join(' ')} ${a.service} ${a.verified_role ?? ''} ${a.tenant_org_hash ?? ''} ${(a.seen_ips ?? []).join(' ')} ${(a.seen_uas ?? []).join(' ')}`.toLowerCase();
+          const hay = `${sampleName(a.verified_principal_id) ?? ''} ${a.actor_id} ${a.verified_principal_id ?? ''} ${(a.credential_ids ?? []).join(' ')} ${a.service} ${a.verified_role ?? ''} ${a.tenant_org_hash ?? ''} ${(a.seen_ips ?? []).join(' ')} ${(a.seen_uas ?? []).join(' ')}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -395,7 +396,7 @@ export const IdentitiesView: React.FC<IdentitiesViewProps> = ({
                   )
                 : false;
               const mat = deriveMaturity(a);
-              const heading = grp.verifiedPrincipalId ?? a.actor_id;
+              const heading = sampleName(grp.verifiedPrincipalId) ?? grp.verifiedPrincipalId ?? a.actor_id;
               return (
                 <button
                   key={grp.groupKey}
@@ -502,7 +503,7 @@ export const IdentitiesView: React.FC<IdentitiesViewProps> = ({
               <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
                 <div>
                   <h2 className="detail-headline mono" style={{ fontSize: 22 }}>
-                    {verifiedPrincipal ?? selectedActor.actor_id}
+                    {sampleName(verifiedPrincipal) ?? verifiedPrincipal ?? selectedActor.actor_id}
                   </h2>
                   {verifiedPrincipal ? (
                     <div style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: -4, marginBottom: 8 }}>

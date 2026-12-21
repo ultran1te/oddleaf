@@ -1,3 +1,4 @@
+import { sampleName, ownerLabel } from '../lib/display';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { apiGet, apiPost } from '../lib/api';
 import type {
@@ -415,6 +416,7 @@ export const TraceView: React.FC<TraceViewProps> = ({
     setMinRespBytes(null);
   };
 
+  const showOwners = items.some(row => !!row.resource_owner_tenant);
   const hasActiveFilter = Boolean(
     routeFilter || statusClass || clientFilter || searchQ || selectedDay || afterAlertOnly || minRespBytes
   );
@@ -555,11 +557,11 @@ export const TraceView: React.FC<TraceViewProps> = ({
             <span style={{ fontSize: 12, color: 'var(--ink-muted)' }}>{bounds.label}</span>
           </div>
           <div className="mono" style={{ fontSize: 13.5, fontWeight: 600, color: 'var(--plum)', marginBottom: 2 }}>
-            {activeActorId}
+            {sampleName(items.find(item => item.actor_id === activeActorId)?.principal_id) ?? activeActorId}
           </div>
           <div className="mono" style={{ fontSize: 12, color: 'var(--ink-muted)' }}>
             {scope.service}
-            {scope.tenant ? ` / ${scope.tenant}` : ''}
+            {scope.tenant ? ` / ${sampleName(scope.tenant) ?? scope.tenant}` : ''}
           </div>
         </div>
 
@@ -1117,6 +1119,7 @@ export const TraceView: React.FC<TraceViewProps> = ({
                         <th>Time (UTC)</th>
                         {!selectedEventId ? <th>Method</th> : null}
                         <th>Path</th>
+                        {showOwners && <th>Customer</th>}
                         <th className="right" style={{ paddingRight: 12 }}>Status</th>
                         <th className="right" style={{ paddingRight: 16, whiteSpace: 'nowrap' }}>Size</th>
                         <th style={{ paddingLeft: 14 }}>Client</th>
@@ -1151,6 +1154,7 @@ export const TraceView: React.FC<TraceViewProps> = ({
                               <span>{sp.prefix}</span>
                               <span className="path-leaf">{sp.leaf}</span>
                             </td>
+                            {showOwners && <td title={row.resource_owner_tenant ?? undefined}>{ownerLabel(row.resource_owner_tenant)}</td>}
                             <td
                               className="num-right-mono"
                               style={{
@@ -1331,7 +1335,7 @@ export const TraceView: React.FC<TraceViewProps> = ({
                 </h2>
                 <div style={{ fontSize: 13, color: 'var(--ink-secondary)', marginTop: 4 }}>
                   Same token and scope · {queryPayload.from.slice(0, 10)} → {queryPayload.until.slice(0, 10)} UTC ·{' '}
-                  <span className="mono">{scope.service}{scope.tenant ? ` / ${scope.tenant}` : ''}</span>
+                  <span className="mono">{scope.service}{scope.tenant ? ` / ${sampleName(scope.tenant) ?? scope.tenant}` : ''}</span>
                 </div>
               </div>
               <span style={{ fontSize: 12.5, color: 'var(--ink-muted)' }}>Read-only MCP · Snapshot {traceRes?.snapshot_id ?? 'live'}</span>

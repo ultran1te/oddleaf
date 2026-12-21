@@ -66,6 +66,7 @@ from oddleaf_engine.introspection import (
     describe_archetype,
     enrich_alert,
     extract_archetype,
+    owner_activity,
 )
 from oddleaf_engine.mcp_server import OddleafMCPServer
 from oddleaf_engine.policy import IdentityStaffRule, OddleafPolicy
@@ -1874,16 +1875,20 @@ def create_app(
                 }
             )
 
-        # Scope related_requests.items to the immediate incident window (±60s around alert,
-        # capped at the tightest 8 rows centered on the cited alert so Earlier/This/After
-        # render right above the 768px fold; fallback to 6 closest rows if ±60s is empty).
+        # Comparing multiple resource owners requires an unrestricted operator.
+        ownership = (
+            owner_activity(actor_logs, cited_ev_id, det)
+            if _op.allowed_tenants is None and exact_ev_match else None
+        )
+        # Expand short multi-customer incidents without truncating the later requests.
+        window_limit = 20 if ownership else 8
         window_rows = [
             r
             for r in annotated
             if abs(int(r.get("timestamp_ms") or 0) - target.timestamp_ms) <= 60_000
         ]
         if window_rows:
-            if len(window_rows) > 8:
+            if len(window_rows) > window_limit:
                 ranked = sorted(
                     range(len(window_rows)),
                     key=lambda idx: (
@@ -1892,7 +1897,7 @@ def create_app(
                         else (1 if window_rows[idx]["relation"] in ("earlier_alert", "later_alert") else 2),
                         abs(int(window_rows[idx].get("timestamp_ms") or 0) - target.timestamp_ms),
                     ),
-                )[:8]
+                )[:window_limit]
                 ranked.sort()
                 related_items = [window_rows[i] for i in ranked]
             else:
@@ -2036,6 +2041,7 @@ def create_app(
             "deliveries": deliveries,
             "routing_preview": routing_preview,
             "related_requests": related_requests,
+            "owner_activity": ownership,
             "comparable_alerts": comparable_alerts,
         }
 

@@ -41,6 +41,8 @@ services:
     build:
       context: ..
       dockerfile: engine/Dockerfile
+      args:
+        CONSOLE_MODE: sandbox
     ports:
       - "127.0.0.1:8000:8000"
     environment:
@@ -49,12 +51,14 @@ services:
       # ODDLEAF_ALLOW_DOCKER_LOCAL_DEV.
       ODDLEAF_AUTH_MODE: "dev-local"
       ODDLEAF_ALLOW_DOCKER_LOCAL_DEV: "true"
-      ODDLEAF_WEBHOOK_URLS: "http://webhook-sink:8099/webhook"
+      ODDLEAF_SANDBOX: "1"
       ODDLEAF_ALERT_LOG_PATH: "/data/alerts.ndjson"
       ODDLEAF_DB_PATH: "/data/oddleaf_state.db"
       ODDLEAF_CONSOLE_DIST: "/app/console_dist"
     volumes:
       - engine_data:/data
+      - ./demo:/demo:ro
+      - ../console/demo:/fixtures:ro
     depends_on:
       - webhook-sink
     healthcheck:

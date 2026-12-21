@@ -4,6 +4,12 @@ Start in **Alerts**. Select a row, read the reason and compare the request with 
 
 A credential can rotate. A verified account can span several sessions. A client IP can represent an entire office. Keep those distinctions when deciding whether two requests belong together.
 
+## Read the customer comparison
+
+When an authenticated session reaches multiple resource owners, the alert can show how many it reached and the time between the first and last successful requests. The bars compare up to ten earlier sessions on the same credential with the selected session. Select **View trace** to check individual requests, including activity after the alert.
+
+The comparison uses retained, verified events for the same service, identity source, trust domain, account and active tenant. It counts distinct owners on successful responses. The history can be partial. The comparison is hidden for tenant-scoped operators and when the cited request lacks matching evidence. It provides context and does not affect the alert score.
+
 ## Use the local API
 
 These examples use the loopback demo. For a shared engine, send a viewer bearer token over TLS. Keep the token out of your terminal history.

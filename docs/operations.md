@@ -11,9 +11,13 @@ The Compose stack is for a single developer on a trusted machine. It grants loca
 | 9091 | Collector health and `GET /metrics` |
 | 8099 | Local webhook receiver and `GET /webhooks` |
 
-If a port is busy, edit only the host side of the mapping in [Compose](../sandbox/docker-compose.yml). If you change 8080, update the URL in `make demo` too.
+If a port is busy, edit only the host side of the mapping in [Compose](../sandbox/docker-compose.yml). If you change 8000, use the new port in the link printed by `make demo`. If you change 8080, update the URL in `make demo-traffic` too.
 
-**No requests?** Run `docker compose -f sandbox/docker-compose.yml ps`. Then check `curl -fsS http://127.0.0.1:9091/metrics`. If `received` rises but `emitted` stays flat, inspect the engine URL and credentials. Check `dropped` and `engine_errors` before trusting a quiet console.
+**Investigate an account.** Run `make demo` after `make up`. It registers a synthetic application collector, sends 42 events to `POST /v1/ingest` and checks the local inbox for webhook receipts. Oddleaf runs its usual detection rules. Names in this example come from a fictional directory bundled only in the sandbox console. Running the command again reopens the case while the evidence remains in memory.
+
+**Compare proxy traffic.** With curl installed, run `make demo-traffic` to send eight requests through Envoy. This separate example has no verified account or invoice owner. The metrics on port 9091 cover the proxy collector, so the first example won’t increase them.
+
+**No proxy requests?** Run `docker compose -f sandbox/docker-compose.yml ps`. Then check `curl -fsS http://127.0.0.1:9091/metrics`. If `received` rises but `emitted` stays flat, inspect the engine URL and credentials. Check `dropped` and `engine_errors` before trusting a quiet console.
 
 ## Move to an isolated staging service
 

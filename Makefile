@@ -1,4 +1,4 @@
-.PHONY: up down demo test test-collector test-engine console identity-e2e
+.PHONY: up down demo demo-traffic test test-collector test-engine console identity-e2e
 
 up:
 	docker compose -f sandbox/docker-compose.yml up -d --build --wait
@@ -7,6 +7,10 @@ down:
 	docker compose -f sandbox/docker-compose.yml down
 
 demo:
+	docker compose -f sandbox/docker-compose.yml exec -T oddleaf-engine /app/.venv/bin/python /demo/mira.py
+
+# Exercise anonymous traffic via Envoy without the synthetic identity source.
+demo-traffic:
 	@for id in 101 102 103 104 105 106 107 108; do \
 		curl -fsS http://127.0.0.1:8080/invoices/$$id >/dev/null || exit 1; \
 	done

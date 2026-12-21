@@ -1586,3 +1586,60 @@ def build_connections(
         },
         "sequence_models": seq_models_info,
     }
+
+
+def owner_activity(
+    rows: list[dict[str, Any]],
+    cited_id: str,
+    detector: BehavioralDetector,
+) -> dict[str, Any] | None:
+    """Compare observed ownership in one session to prior retained sessions.
+
+    Rows are time-ordered and already restricted to the same service and actor.
+    Use immutable verification at request time, never a current profile or an
+    inferred customer ID. This is investigation context only, independent of scoring.
+    """
+    anchor = detector.get_event_identity_decision(cited_id)
+    if not anchor or not (anchor.principal_id and anchor.session_id and anchor.active_tenant):
+        return None
+
+    sessions: dict[str, list[tuple[int, str]]] = {}
+    seen = set()
+    for row in rows:
+        event_id = row["event_id"]
+        if event_id in seen or not 200 <= row["status_code"] < 300:
+            continue
+        decision = detector.get_event_identity_decision(event_id)
+        if (
+            not decision or not decision.collector_authenticated
+            or not decision.authentication_confirmed or decision.tenant_status != "present"
+            or decision.service != anchor.service or decision.source_id != anchor.source_id
+            or decision.trust_domain != anchor.trust_domain
+            or decision.principal_id != anchor.principal_id
+            or decision.active_tenant != anchor.active_tenant
+            or decision.event_timestamp_ms != row["timestamp_ms"]
+            or not decision.session_id or not decision.resource_owner_tenant
+            or decision.resource_owner_tenant != row.get("resource_owner_tenant")
+        ):
+            continue
+        seen.add(event_id)
+        sessions.setdefault(decision.session_id, []).append(
+            (row["timestamp_ms"], decision.resource_owner_tenant)
+        )
+    if cited_id not in seen:
+        return None
+
+    current = sessions.pop(anchor.session_id)
+    count = len({owner for _, owner in current})
+    if count < 2:
+        return None
+    start = current[0][0]
+    prior = sorted(
+        (entries[-1][0], len({owner for _, owner in entries}))
+        for entries in sessions.values() if entries[-1][0] < start
+    )
+    return {
+        "owners": count,
+        "span_ms": current[-1][0] - start,
+        "previous": [n for _, n in prior[-10:]],
+    }

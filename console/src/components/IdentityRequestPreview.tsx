@@ -1,3 +1,4 @@
+import { sampleName } from '../lib/display';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiGet } from '../lib/api';
 import { formatUtcTime } from '../lib/format';
@@ -201,7 +202,7 @@ export const IdentityRequestPreview: React.FC<IdentityRequestPreviewProps> = ({
 
   // 1. Account row
   const accountIdDisplay = principal.principal_id
-    ? truncateId(principal.principal_id, 8, 4)
+    ? sampleName(principal.principal_id) ?? truncateId(principal.principal_id, 8, 4)
     : isTokenOnly
       ? 'Valid token presented'
       : 'Unresolved';
@@ -269,7 +270,7 @@ export const IdentityRequestPreview: React.FC<IdentityRequestPreviewProps> = ({
   const activeTenantVal = activeTenantConflict
     ? 'Conflict'
     : tenantEv.active_tenant
-      ? truncateId(tenantEv.active_tenant, 8, 4)
+      ? sampleName(tenantEv.active_tenant) ?? truncateId(tenantEv.active_tenant, 8, 4)
       : 'None';
   const activeTenantNote = activeTenantConflict
     ? 'Disagreement across sources'
@@ -281,7 +282,7 @@ export const IdentityRequestPreview: React.FC<IdentityRequestPreviewProps> = ({
   const resOwnerVal = activeTenantConflict
     ? 'Conflict'
     : tenantEv.resource_owner_tenant
-      ? truncateId(tenantEv.resource_owner_tenant, 8, 4)
+      ? sampleName(tenantEv.resource_owner_tenant) ?? truncateId(tenantEv.resource_owner_tenant, 8, 4)
       : 'None';
   const resOwnerNote = activeTenantConflict
     ? 'Two sources disagree on affected customer'

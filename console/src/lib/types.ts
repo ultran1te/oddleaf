@@ -181,6 +181,7 @@ export interface RoutingPreviewRule {
 }
 
 export interface RelatedRequestRow {
+  resource_owner_tenant?: string | null;
   event_id: string;
   timestamp_ms: number;
   method: string;
@@ -226,6 +227,7 @@ export interface AlertBurstSummary {
 }
 
 export interface AlertContextResponse {
+  owner_activity?: { owners: number; span_ms: number; previous: number[] } | null;
   alert: AlertEvent;
   snapshot_id?: string | null;
   cited_event_id?: string | null;
@@ -729,6 +731,8 @@ export interface TraceRelatedToken {
 }
 
 export interface TraceEventRow {
+  resource_owner_tenant?: string | null;
+  principal_id?: string | null;
   event_id: string;
   time: string;
   timestamp_ms?: number;
