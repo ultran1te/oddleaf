@@ -13,13 +13,15 @@ Oddleaf learns what normal activity looks like from the HTTP request metadata yo
 
 The default integration reads Envoy access logs and skips common static assets and health checks. **Oddleaf never decides whether a request is allowed.** Your team owns the response.
 
-[Try the demo](#try-the-demo) · [Deploy Oddleaf](docs/deploy.md) · [Dashboard sign-in](docs/authentication.md) · [Connect a gateway](examples/identity/README.md) · [Set up Keycloak](docs/keycloak.md) · [Run it safely](docs/operations.md) · [Evaluate detection quality](docs/evaluation.md)
+[Try the demo](#try-the-demo) · [Deploy Oddleaf](docs/deploy.md) · [Dashboard sign-in](docs/authentication.md) · [Connect a gateway](examples/identity/README.md) · [Configuration](docs/configuration.md)
 
 ## Run it on your infrastructure
 
-Use [Docker Compose](docs/docker.md), [a Linux VM or physical server](docs/linux.md), [Kubernetes](docs/kubernetes.md) or [Helm](docs/helm.md). Each guide covers first sign-in, persistent storage and connecting traffic. Start with one engine instance.
+For a single Docker host, start with [Docker Compose](docs/docker.md). We also provide guides for [Linux servers and VMs](docs/linux.md), [Kubernetes](docs/kubernetes.md) and [Helm](docs/helm.md). Each runs one engine instance with persistent storage.
 
-The dashboard supports local accounts and OpenID Connect. **Upgrading?** The default engine now requires sign-in even on localhost. [Prepare your first administrator](docs/authentication.md) before restarting. See the [configuration reference](docs/configuration.md) for every runtime setting.
+Sign in with a local account or your OpenID Connect provider. [Operator sign-in](docs/authentication.md) controls access to Oddleaf. [Application identity](docs/identity.md) connects observed requests to users and services.
+
+**Upgrading an existing engine?** The default engine now requires sign-in even on localhost. [Check your credentials and prepare the first administrator](docs/authentication.md#upgrade-an-existing-engine) before restarting.
 
 ## Try the demo
 
@@ -50,6 +52,9 @@ If you already run a service on port 8000, 8080, 8099 or 9091, [check the demo s
 
 | You want to… | Start here |
 | --- | --- |
+| Connect Keycloak to a monitored API | [Keycloak identity mapping](docs/keycloak.md) |
+| Operate a shared installation | [Operations](docs/operations.md) and [security policy](SECURITY.md) |
+| Check signal quality on your own traffic | [Evaluation guide](docs/evaluation.md) |
 | Try existing access logs without touching live traffic | [Offline replay](docs/evaluation.md#replay-a-log-locally) |
 | Investigate requests across sessions | [Verified identity](docs/identity.md) |
 | Send a reviewed class of alerts to your own system | [Delivery rules](docs/operations.md#delivery) |

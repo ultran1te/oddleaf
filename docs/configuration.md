@@ -9,7 +9,7 @@ Start with the [installation guide](deploy.md). Most installations need only the
 | Kubernetes | `oddleaf-engine` and `oddleaf-collector` Secrets, one key per variable. Explicit pod env entries win |
 | Helm | Same Secrets plus [chart values](helm.md#values). Omit secrets from Helm values |
 
-**Secrets** include every password, setup code, bearer token, client secret, salt, signing key and credential-bearing URL. Generate independent values with `openssl rand -hex 32`. Keep actual credentials out of Git and logs. When rotating an ingest token update the sender and receiver together. Rotating a salt breaks continuity with prior identifiers.
+**Secrets** include every password, setup code, bearer token, client secret, salt, signing key and credential-bearing URL. Credential reuse can prevent startup. Check the [upgrade guide](authentication.md#upgrade-an-existing-engine). Generate independent values with `openssl rand -hex 32`. Keep actual credentials out of Git and logs. When rotating an ingest token update the sender and receiver together. Rotating a salt breaks continuity with prior identifiers.
 
 ## Operator access
 

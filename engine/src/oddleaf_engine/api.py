@@ -1074,7 +1074,7 @@ def create_app(
         base_path if base_path is not None else os.environ.get("ODDLEAF_BASE_PATH", "")
     )
 
-    # Token table for `local` auth mode
+    # Operator tokens must not double as collector or bootstrap credentials.
     token_map: dict[str, tuple[str, Literal["viewer", "responder", "admin"]]] = dict(auth_tokens or {})
     for env_key, (principal, role) in (
         ("ODDLEAF_ADMIN_TOKEN", ("admin-token", "admin")),
@@ -1082,13 +1082,25 @@ def create_app(
         ("ODDLEAF_VIEWER_TOKEN", ("viewer-token", "viewer")),
     ):
         val = os.environ.get(env_key, "").strip()
-        if val and val not in token_map:
+        if val:
+            if val in token_map and token_map[val] != (principal, role):
+                raise ValueError("Use a different bearer token for each operator role.")
             token_map[val] = (principal, role)  # type: ignore[assignment]
 
     configured = auth_mode if auth_mode is not None else os.getenv("ODDLEAF_AUTH_MODE", "")
     resolved_auth_mode = configured.strip().lower() or ("local" if token_map else "dashboard")
     if resolved_auth_mode not in {"local", "dev-local", "dashboard", "proxy", "oidc"}:
         raise ValueError("Unknown ODDLEAF_AUTH_MODE")
+
+    reserved = set(token_map)
+    for setting in ("ODDLEAF_INGEST_TOKEN", "ODDLEAF_SETUP_CODE", "ODDLEAF_OIDC_CLIENT_SECRET"):
+        value = os.environ.get(setting, "").strip()
+        if value:
+            if value in reserved:
+                raise ValueError(f"{setting} must have a dedicated credential.")
+            reserved.add(value)
+    if any(repo.has_collector_credential(value) for value in reserved):
+        raise ValueError("Use separate credentials for registered collectors and engine settings.")
 
     def audit_signin(account, action: str) -> None:
         repo.append_audit(
@@ -3277,6 +3289,8 @@ def create_app(
         payload: IdentityCollectorRegisterRequest,
         op: OperatorIdentity = Depends(require_role("admin")),
     ) -> dict[str, object]:
+        if payload.token and payload.token.strip() in reserved:
+            raise HTTPException(status_code=400, detail="Use a dedicated collector credential.")
         # Validate no raw JWT/private key leaked into collector metadata
         _validate_identity_body_or_400(
             {

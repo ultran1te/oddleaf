@@ -2,7 +2,14 @@
 
 These accounts control Oddleaf. To identify the people and services in your traffic, see [application identity](identity.md).
 
-**Upgrading an existing engine?** Without an explicit mode or operator token, the engine now requires dashboard sign-in, including on loopback. Before restarting, create a local operator against the live database or configure single sign-on. Set `ODDLEAF_AUTH_MODE=dashboard` explicitly if you also use operator bearer tokens. The legacy raw token cookie is no longer accepted. Send bearer tokens in the Authorization header. The [demo](../README.md#try-the-demo) still requests automatic local admin access.
+## Upgrade an existing engine
+
+1. Back up the engine state. Confirm the path to the existing SQLite database. The new engine requires dashboard sign-in even on loopback unless you explicitly configure a different mode or supply an operator token.
+2. Give each operator role, traffic-only ingest, registered collector, setup code and OIDC client its own credential. The engine now refuses to start when operator roles share a bearer token or a configured engine credential matches a registered collector. Replace reused values on both ends before upgrading.
+3. For browser access, select `ODDLEAF_AUTH_MODE=dashboard` explicitly. Create the first [local administrator](#local-accounts) with the new CLI against the same database or configure [single sign-on](#single-sign-on-with-keycloak-or-another-oidc-provider). Without an explicit mode, existing operator bearer tokens select the token-only API.
+4. Restart one worker. Verify a private window prompts for sign-in and check your role after login. API clients should send bearer tokens in the Authorization header. The old raw token cookie is no longer accepted.
+
+The [demo](../README.md#try-the-demo) still grants automatic local admin access. Keep its volumes and credentials separate.
 
 ## Choose the sign-in method
 

@@ -4,6 +4,10 @@ This guide runs the engine and collector in one pod. It uses a persistent volume
 
 You need a working kubectl context, a namespace where you can deploy a workload and create Secrets, a default storage class that supports SQLite on a single writable filesystem, and two container images reachable by the nodes. Check the context and storage class before continuing.
 
+## Before sharing a cluster
+
+The sample assumes a dedicated namespace. Choose immutable image digests for shared installations and set resource limits after measuring representative traffic. Restrict port 8000 to the trusted console gateway and port 9090 to your Envoy clients using a NetworkPolicy enforced by your cluster. The chart does not know your ingress labels or network topology. Keep the collector metrics listener private.
+
 ## 1. Prepare images
 
 Run from the repository root. These commands build images locally. Change the tags for your registry and use an immutable version for shared installations. Push only to a registry you control. Build for the node architecture.

@@ -205,3 +205,36 @@ def test_responder_permissions_match_delivery_api(config):
         assert permissions["feedback"]
         assert not permissions["triggers"] and not permissions["connectors"]
         assert c.post("/v1/connectors", json={}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "key", ["VIEWER_TOKEN", "INGEST_TOKEN", "SETUP_CODE", "OIDC_CLIENT_SECRET"]
+)
+def test_role_credentials_are_distinct(config, monkeypatch, key):
+    secret = secrets.token_urlsafe(32)
+    monkeypatch.setenv("ODDLEAF_ADMIN_TOKEN", secret)
+    monkeypatch.setenv("ODDLEAF_" + key, secret)
+    with pytest.raises(ValueError) as error:
+        create_app()
+    assert secret not in str(error.value)
+
+
+def test_operator_and_collector_separation_on_registration_and_restart(
+    config, monkeypatch
+):
+    token = secrets.token_urlsafe(32)
+    admin = secrets.token_urlsafe(32)
+    monkeypatch.setenv("ODDLEAF_ADMIN_TOKEN", admin)
+    with client(create_app()) as c:
+        headers = {"Authorization": "Bearer " + admin}
+        for credential, expected in [(admin, 400), (token, 200)]:
+            response = c.post(
+                "/v1/identity/collectors",
+                headers=headers,
+                json={"collector_id": "local-orders", "token": credential},
+            )
+            assert response.status_code == expected
+            assert credential not in response.text
+    monkeypatch.setenv("ODDLEAF_ADMIN_TOKEN", token)
+    with pytest.raises(ValueError, match="separate credentials"):
+        create_app()

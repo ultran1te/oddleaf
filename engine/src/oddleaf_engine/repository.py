@@ -1437,6 +1437,14 @@ class StateRepository:
             ).fetchone()
             return self._row_to_collector(row) if row is not None else None
 
+    def has_collector_credential(self, token: str) -> bool:
+        """Check for configured credential reuse without authenticating or updating last_seen."""
+        with self._lock:
+            return self._conn.execute(
+                "SELECT 1 FROM identity_collectors WHERE token_hash = ? LIMIT 1",
+                (hash_collector_token(token),),
+            ).fetchone() is not None
+
     def upsert_identity_collector(
         self,
         *,
