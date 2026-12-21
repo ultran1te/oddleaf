@@ -407,7 +407,7 @@ export const AlertsView: React.FC<AlertsViewProps> = ({
   const [mobilePane, setMobilePane] = useState<'list' | 'detail'>(selectedId ? 'detail' : 'list');
 
   const rowRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
-  const canFeedback = me?.permissions.feedback ?? true;
+  const canFeedback = me?.permissions.feedback ?? false;
 
   const services = useMemo(() => {
     const set = new Set<string>();

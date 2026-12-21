@@ -10,7 +10,7 @@ In private, include the commit, affected component, expected behavior and a mini
 
 ## Before enabling real traffic
 
-- Keep the demo on a trusted machine. Follow the [deployment guide](docs/operations.md) for shared environments.
+- Keep the demo on a trusted machine. Follow the [deployment guide](docs/deploy.md) for shared environments.
 - Limit collector ingress, engine access and outbound destinations. Use transport encryption and separate credentials.
 - Treat request metadata, alert payloads, trace databases and backups as sensitive. URLs, IP addresses and custom fields can identify people even after token hashing.
 - Keep automatic response actions outside Oddleaf. Test tenant boundaries with synthetic data before routing externally.

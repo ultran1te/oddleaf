@@ -1,0 +1,34 @@
+[Unit]
+Description=Oddleaf collector
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=oddleaf-collector
+Group=oddleaf-collector
+WorkingDirectory=/var/lib/oddleaf-collector
+StateDirectory=oddleaf-collector
+StateDirectoryMode=0700
+UMask=0077
+Environment=ODDLEAF_ENGINE_URL=http://127.0.0.1:8000/v1/ingest
+Environment=ODDLEAF_GRPC_ADDR=127.0.0.1:9090
+Environment=ODDLEAF_ADMIN_ADDR=127.0.0.1:9091
+EnvironmentFile=/etc/oddleaf/collector.env
+ExecStart=/opt/oddleaf/collector/bin/oddleaf-collector
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=45s
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateTmp=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

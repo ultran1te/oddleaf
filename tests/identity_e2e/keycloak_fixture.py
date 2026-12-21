@@ -327,6 +327,7 @@ class KeycloakE2EFixture:
         self.admin_password = secrets.token_urlsafe(24)
         self.user_password = secrets.token_urlsafe(24)
         self.sync_secret = secrets.token_urlsafe(32)
+        self.console_client: dict[str, Any] | None = None
 
         self.container_id: str | None = None
         self.host_port: int = 0
@@ -336,9 +337,14 @@ class KeycloakE2EFixture:
         self.partner_discovery: dict[str, Any] = {}
 
     def _build_import_tar(self) -> bytes:
-        work_raw = json.dumps(
-            _build_work_realm(self.user_password, self.sync_secret, self.email_sentinel)
-        ).encode("utf-8")
+        realm = _build_work_realm(self.user_password, self.sync_secret, self.email_sentinel)
+        if self.console_client:
+            realm["clients"].append(self.console_client)
+            realm["groups"] = [{"name": "on-call"}]
+            for user in realm["users"]:
+                if user["username"] == "no-role-user":
+                    user["groups"] = ["/on-call"]
+        work_raw = json.dumps(realm).encode("utf-8")
         partner_raw = json.dumps(
             _build_partner_realm(self.user_password, self.email_sentinel)
         ).encode("utf-8")

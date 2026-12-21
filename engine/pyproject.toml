@@ -8,10 +8,12 @@ version = "0.7.0"
 description = "Oddleaf emit-only behavioral API threat intelligence and verified identity engine"
 requires-python = ">=3.13"
 dependencies = [
+    "argon2-cffi>=25.1",
     "fastapi>=0.115.0",
     "httpx>=0.28.0",
     "numpy>=2.1.0",
     "pydantic>=2.10.0",
+    "pyjwt[crypto]>=2.10.1",
     "uvicorn>=0.34.0",
 ]
 
@@ -22,6 +24,7 @@ dev = [
 ]
 
 [project.scripts]
+oddleaf-operators = "oddleaf_engine.operators:main"
 oddleaf-engine = "oddleaf_engine.api:main"
 
 [tool.hatch.build.targets.wheel]

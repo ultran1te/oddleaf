@@ -24,7 +24,7 @@ async def test_api_end_to_end_ingest_query_ui_and_reset(tmp_path: Path) -> None:
     log_file = tmp_path / "alerts.ndjson"
     det = BehavioralDetector()
     em = AlertEmitter(log_path=log_file, webhook_urls=[], ring_buffer_size=100)
-    app = create_app(detector=det, emitter=em)
+    app = create_app(auth_mode="dev-local", detector=det, emitter=em)
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -133,7 +133,7 @@ async def test_emitter_webhook_delivery_and_fail_open(tmp_path: Path) -> None:
         )
         await em.start()
         try:
-            app = create_app(detector=det, emitter=em)
+            app = create_app(auth_mode="dev-local", detector=det, emitter=em)
             transport = httpx.ASGITransport(app=app)
             async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
                 ts = 1_700_000_000_000
@@ -170,7 +170,7 @@ async def test_introspection_overview_profile_connections(tmp_path: Path) -> Non
     """Inspect profiles and enriched events without changing detection state."""
     det = BehavioralDetector()
     em = AlertEmitter(log_path=tmp_path / "introspection_alerts.ndjson", webhook_urls=[])
-    app = create_app(detector=det, emitter=em)
+    app = create_app(auth_mode="dev-local", detector=det, emitter=em)
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -298,7 +298,7 @@ async def test_v020_investigation_bundle_feedback_and_pyramid_connections(tmp_pa
     """
     det = BehavioralDetector()
     em = AlertEmitter(log_path=tmp_path / "v020_alerts.ndjson", webhook_urls=[])
-    app = create_app(detector=det, emitter=em)
+    app = create_app(auth_mode="dev-local", detector=det, emitter=em)
 
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:

@@ -40,4 +40,4 @@ USER 65532:65532
 
 EXPOSE 8000
 
-CMD ["/app/.venv/bin/uvicorn", "oddleaf_engine.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-proxy-headers"]
+CMD ["/app/.venv/bin/uvicorn", "oddleaf_engine.api:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-proxy-headers", "--no-access-log"]

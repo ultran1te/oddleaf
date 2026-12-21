@@ -1,5 +1,7 @@
 # Connect Keycloak to an API
 
+For staff signing in to Oddleaf itself, use [dashboard SSO](authentication.md#single-sign-on-with-keycloak-or-another-oidc-provider).
+
 This example uses an API called `orders-api` and a realm called `work`. The goal is to follow an account across access-token refreshes while keeping unrelated issuers separate.
 
 If your gateway already validates tokens, start with [gateway context](../examples/identity/README.md). The in-memory JWT path below uses an optional reverse proxy. That proxy becomes part of your request path. Keep an upstream bypass and test it in staging.

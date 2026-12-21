@@ -28,6 +28,10 @@ make identity-e2e
 
 The suite runs real Keycloak, Envoy, NGINX, Traefik and Caddy containers with temporary credentials and local ports. It checks identity continuity, rejection paths, tenant routing, restart behavior and privacy. The first run downloads images. Test output stays under `.test-output/`.
 
+For operator sign-in, run `make operator-e2e` with Docker and OpenSSL. This starts a disposable TLS-enabled Keycloak realm. During console development set `ODDLEAF_PUBLIC_URL=http://127.0.0.1:5173` on the engine for the Vite proxy. Use a private data directory and the [operator CLI](docs/authentication.md#local-accounts).
+
+For deployment changes run `make test-deploy` with Helm 3 and Docker Compose v2. Regenerate the standalone manifest with `helm template oddleaf deploy/helm/oddleaf > deploy/kubernetes/oddleaf.yaml`.
+
 ## Submit a change
 
 Keep the change small. Include a regression test and update the relevant guide. If you change a wire format, cover both producer and consumer. Keep the passive integration independent of enforcement. Avoid customer data, secrets and local environment files in patches, screenshots and reports.

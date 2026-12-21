@@ -58,6 +58,7 @@ from oddleaf_engine.identity_service import (
     validate_safe_identity_payload,
 )
 from oddleaf_engine.identity_trust import CollectorBinding, resolve_event_identity
+from oddleaf_engine.dashboard import Dashboard
 from oddleaf_engine.introspection import (
     TelemetryOverviewObserver,
     build_connections,
@@ -120,8 +121,8 @@ _DEFAULT_CONSOLE_ROLES: dict[str, dict[str, bool]] = {
     "responder": {
         "read": True,
         "feedback": True,
-        "triggers": True,
-        "connectors": True,
+        "triggers": False,
+        "connectors": False,
         "policy_write": False,
     },
     "admin": {
@@ -1084,20 +1085,24 @@ def create_app(
         if val and val not in token_map:
             token_map[val] = (principal, role)  # type: ignore[assignment]
 
-    any_oddleaf_token_env = any(
-        k.startswith("ODDLEAF_") and k.endswith("_TOKEN") and bool(v.strip())
-        for k, v in os.environ.items()
+    configured = auth_mode if auth_mode is not None else os.getenv("ODDLEAF_AUTH_MODE", "")
+    resolved_auth_mode = configured.strip().lower() or ("local" if token_map else "dashboard")
+    if resolved_auth_mode not in {"local", "dev-local", "dashboard", "proxy", "oidc"}:
+        raise ValueError("Unknown ODDLEAF_AUTH_MODE")
+
+    def audit_signin(account, action: str) -> None:
+        repo.append_audit(
+            operator=account.name if account else "anonymous",
+            operator_role=account.role if account else "none",
+            action="auth." + action,
+            resource="console",
+            diff={"method": account.method} if account else {},
+        )
+
+    dashboard = (
+        Dashboard(repo.db_path, resolved_base_path, audit_signin)
+        if resolved_auth_mode == "dashboard" else None
     )
-    if auth_mode is not None:
-        resolved_auth_mode = auth_mode.strip().lower() or "dev-local"
-    else:
-        env_auth_mode = os.environ.get("ODDLEAF_AUTH_MODE", "").strip().lower()
-        if env_auth_mode:
-            resolved_auth_mode = env_auth_mode
-        elif token_map or any_oddleaf_token_env:
-            resolved_auth_mode = "local"
-        else:
-            resolved_auth_mode = "dev-local"
 
     env_tenant_raw = os.environ.get("ODDLEAF_TENANT_SCOPE", "").strip()
     env_allowed_tenants: frozenset[str] | None = (
@@ -1150,7 +1155,7 @@ def create_app(
                 detail=f"Proxy auth fail-closed: peer {peer_ip} not in ODDLEAF_TRUSTED_PROXY_CIDRS.",
             )
 
-    def resolve_operator(request: Request) -> OperatorIdentity:
+    async def resolve_operator(request: Request) -> OperatorIdentity:
         mode = resolved_auth_mode
         if mode == "dev-local":
             peer_ip = request.client.host if request.client else ""
@@ -1184,11 +1189,19 @@ def create_app(
                 allowed_tenants=_resolve_tenants("local-admin", request, trust_header=True),
             )
 
-        if mode == "local":
+        if dashboard and not request.headers.get("authorization", "").lower().startswith("bearer "):
+            basic = getattr(request.state, "basic", None)
+            session = dashboard.active(request) if not request.headers.get("authorization") else None
+            account = basic or (session.account if session else None)
+            if not account:
+                raise HTTPException(status_code=401,detail="Sign in to Oddleaf.")
+            return OperatorIdentity(operator=account.name, role=account.role,
+                auth_mode="basic" if basic else "dashboard-"+account.method,
+                allowed_tenants=_resolve_tenants(account.name, request, trust_header=False))
+
+        if mode in ("local","dashboard"):
             auth_hdr = request.headers.get("authorization", "")
             tok = auth_hdr[7:].strip() if auth_hdr.lower().startswith("bearer ") else ""
-            if not tok:
-                tok = request.cookies.get("oddleaf_session", "").strip()
             hit = token_map.get(tok)
             if hit is None:
                 raise HTTPException(status_code=401, detail="Authentication required (invalid or missing token).")
@@ -1303,6 +1316,8 @@ def create_app(
             archive.close()
             await dispatcher.close()
             await em.close()
+            if dashboard:
+                dashboard.accounts.close()
             repo.close()
 
     app = FastAPI(
@@ -1314,6 +1329,13 @@ def create_app(
         ),
         lifespan=lifespan,
     )
+    app.state.dashboard = dashboard
+    if dashboard:
+        dashboard.mount(app)
+    else:
+        @app.get("/auth/options")
+        async def auth_options():
+            return {"external": resolved_auth_mode}
     app.state.detector = det
     app.state.emitter = em
     app.state.repository = repo
@@ -1334,7 +1356,15 @@ def create_app(
             and request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}
         ):
             return JSONResponse({"detail": "Use the console origin."}, status_code=403)
+        if dashboard and request.url.path.startswith("/v1/") and request.url.path != "/v1/ingest":
+            try:
+                await dashboard.prepare(request)
+            except HTTPException as exc:
+                return JSONResponse({"detail":exc.detail}, status_code=exc.status_code,
+                                    headers={"Cache-Control":"no-store", **(exc.headers or {})})
         resp: Response = await call_next(request)
+        if request.url.path.startswith(("/v1/", "/auth/")):
+            resp.headers["Cache-Control"] = "no-store, no-cache, no-transform"
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("Referrer-Policy", "no-referrer")
         ctype = (resp.headers.get("content-type") or "").lower()
@@ -1556,7 +1586,7 @@ def create_app(
                 if not hmac.compare_digest(bearer_tok.encode(), ingest_token.encode()):
                     raise HTTPException(status_code=401, detail="Invalid ingest token.")
             elif resolved_auth_mode == "dev-local":
-                resolve_operator(request)  # Apply the same peer restrictions as the console.
+                await resolve_operator(request)  # Apply the same peer restrictions as the console.
             else:
                 raise HTTPException(status_code=401, detail="Collector authentication required.")
 
@@ -1695,12 +1725,13 @@ def create_app(
     # Identity / Auth Introspection
     # ------------------------------------------------------------------
     @app.get("/v1/me")
-    async def get_me(op: OperatorIdentity = Depends(require_role("viewer"))) -> dict[str, object]:
+    async def get_me(request: Request, op: OperatorIdentity = Depends(require_role("viewer"))) -> dict[str, object]:
         return {
             "operator": op.operator,
             "role": op.role,
             "auth_mode": op.auth_mode,
             "permissions": op.permissions(),
+            **({"idle_seconds":dashboard.idle} if dashboard and op.auth_mode.startswith("dashboard-") else {}),
         }
 
     # ------------------------------------------------------------------
@@ -2780,6 +2811,13 @@ def create_app(
         once: bool = Query(default=False, description="Emit initial calibration frame and close (test helper)."),
         _op: OperatorIdentity = Depends(require_role("viewer")),
     ) -> StreamingResponse:
+        def authorized() -> bool:
+            if dashboard and _op.auth_mode.startswith("dashboard-"):
+                return dashboard.active(request) is not None
+            if dashboard and _op.auth_mode == "basic":
+                return dashboard.accounts.current(request.state.basic)
+            return True
+
         q = broadcaster.subscribe()
 
         async def _event_gen() -> AsyncIterator[str]:
@@ -2789,10 +2827,12 @@ def create_app(
                 if once:
                     return
                 while True:
-                    if await request.is_disconnected():
+                    if not authorized() or await request.is_disconnected():
                         break
                     try:
                         seq, ev_type, data = await asyncio.wait_for(q.get(), timeout=15.0)
+                        if not authorized():
+                            break
                         body = json.dumps(data, separators=(",", ":"))
                         yield f"event: {ev_type}\nid: {seq}\ndata: {body}\n\n"
                     except asyncio.TimeoutError:
@@ -3351,7 +3391,7 @@ app = create_app()
 def main() -> None:
     host = os.environ.get("ODDLEAF_ENGINE_HOST", "127.0.0.1")
     port = int(os.environ.get("ODDLEAF_ENGINE_PORT", "8000"))
-    uvicorn.run("oddleaf_engine.api:app", host=host, port=port, log_level="info", proxy_headers=False)
+    uvicorn.run("oddleaf_engine.api:app", host=host, port=port, log_level="info", proxy_headers=False, access_log=False)
 
 
 if __name__ == "__main__":

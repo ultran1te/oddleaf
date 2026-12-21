@@ -237,8 +237,8 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
     null
   );
 
-  const canWriteTriggers = me?.permissions?.triggers ?? true;
-  const canWriteConnectors = me?.permissions?.connectors ?? true;
+  const canWriteTriggers = me?.permissions?.triggers ?? false;
+  const canWriteConnectors = me?.permissions?.connectors ?? false;
 
   const loadAll = useCallback(async () => {
     setLoading(true);

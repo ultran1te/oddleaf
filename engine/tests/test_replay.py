@@ -263,7 +263,7 @@ async def test_replay_100pct_behavioral_parity_vs_detector_and_http_ingest(tmp_p
     api_det = BehavioralDetector()
     api_log = tmp_path / "api_alerts.ndjson"
     api_emitter = AlertEmitter(log_path=api_log, webhook_urls=[], log_to_stdout=False)
-    app = create_app(detector=api_det, emitter=api_emitter)
+    app = create_app(auth_mode="dev-local", detector=api_det, emitter=api_emitter)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         batch_size = 25

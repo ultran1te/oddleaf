@@ -427,7 +427,7 @@ calibration:
     assert "clamped" in snap["diagnostic"].lower()
 
     # 3) Verify GET /v1/calibration returns HTTP 200 with structured service calibration state
-    app = create_app(detector=det)
+    app = create_app(auth_mode="dev-local", detector=det)
     with TestClient(app) as client:
         r = client.get("/v1/calibration?service=cal-svc")
         assert r.status_code == 200

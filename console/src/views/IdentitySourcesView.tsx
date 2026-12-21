@@ -294,7 +294,7 @@ export const IdentitySourcesView: React.FC<IdentitySourcesViewProps> = ({
   onOpenTrace,
   onToast,
 }) => {
-  const canAdmin = (me?.role ?? 'admin') === 'admin' && me?.auth_mode !== 'file-managed';
+  const canAdmin = (me?.role ?? 'unknown') === 'admin' && me?.auth_mode !== 'file-managed';
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
 
   // List filters

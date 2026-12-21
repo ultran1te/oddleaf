@@ -13,11 +13,17 @@ Oddleaf learns what normal activity looks like from the HTTP request metadata yo
 
 The default integration reads Envoy access logs and skips common static assets and health checks. **Oddleaf never decides whether a request is allowed.** Your team owns the response.
 
-[Try the demo](#try-the-demo) · [Connect a gateway](examples/identity/README.md) · [Set up Keycloak](docs/keycloak.md) · [Run it safely](docs/operations.md) · [Evaluate detection quality](docs/evaluation.md)
+[Try the demo](#try-the-demo) · [Deploy Oddleaf](docs/deploy.md) · [Dashboard sign-in](docs/authentication.md) · [Connect a gateway](examples/identity/README.md) · [Set up Keycloak](docs/keycloak.md) · [Run it safely](docs/operations.md) · [Evaluate detection quality](docs/evaluation.md)
+
+## Run it on your infrastructure
+
+Use [Docker Compose](docs/docker.md), [a Linux VM or physical server](docs/linux.md), [Kubernetes](docs/kubernetes.md) or [Helm](docs/helm.md). Each guide covers first sign-in, persistent storage and connecting traffic. Start with one engine instance.
+
+The dashboard supports local accounts and OpenID Connect. **Upgrading?** The default engine now requires sign-in even on localhost. [Prepare your first administrator](docs/authentication.md) before restarting. See the [configuration reference](docs/configuration.md) for every runtime setting.
 
 ## Try the demo
 
-You need Docker with Compose v2, Git and Make. The demo runs on your machine with synthetic requests. No accounts, API keys or hosted services are required.
+You need Docker with Compose v2, Git and Make. The demo grants automatic admin access on a trusted local machine. Use synthetic data only. No accounts, API keys or hosted services are required.
 
 ```sh
 git clone https://github.com/ultran1te/oddleaf.git

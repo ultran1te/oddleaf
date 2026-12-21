@@ -43,3 +43,5 @@ console/node_modules/
 identity.yaml
 oddleaf.yaml
 *.journal
+/deploy/private/
+!/deploy/kubernetes/oddleaf.yaml

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccountMenu } from './Session';
 import lockupLight from './assets/brand/lockup-light.svg';
 import lockupDark from './assets/brand/lockup-dark.svg';
 import { apiGet, subscribeStream } from './lib/api';
@@ -139,7 +140,7 @@ function normalizeCalibrationResponse(raw: unknown): CalibrationMap {
   return rec as CalibrationMap;
 }
 
-export const App: React.FC = () => {
+export const App: React.FC<{ initialMe: MeResponse }> = ({ initialMe }) => {
   const initial = useMemo(() => readUrlState(), []);
   const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
   const [view, setView] = useState<ViewId>(initial.view);
@@ -174,7 +175,7 @@ export const App: React.FC = () => {
     label: string;
   } | null>(null);
 
-  const [me, setMe] = useState<MeResponse | null>(null);
+  const [me, setMe] = useState<MeResponse>(initialMe);
   const [analytics, setAnalytics] = useState<AnalyticsResponse | null>(null);
   const [alerts, setAlerts] = useState<AlertEvent[]>([]);
   const [pendingAlerts, setPendingAlerts] = useState<AlertEvent[]>([]);
@@ -306,12 +307,7 @@ export const App: React.FC = () => {
     }
     try {
       const [meRes, evRes, anRes, calRes] = await Promise.all([
-        apiGet<MeResponse>('/v1/me').catch(() => ({
-          operator: 'local-admin',
-          role: 'admin' as const,
-          auth_mode: 'dev-local',
-          permissions: { read: true, feedback: true, triggers: true, connectors: true, policy_write: true },
-        })),
+        apiGet<MeResponse>('/v1/me'),
         apiGet<EventsResponse>('/v1/events?limit=200'),
         apiGet<AnalyticsResponse>('/v1/analytics?range=24h').catch(() => null),
         apiGet<unknown>('/v1/calibration'),
@@ -528,6 +524,7 @@ export const App: React.FC = () => {
             >
               {theme === 'light' ? <MoonIcon /> : <SunIcon />}
             </button>
+            <AccountMenu me={me} />
           </div>
         </div>
       </header>

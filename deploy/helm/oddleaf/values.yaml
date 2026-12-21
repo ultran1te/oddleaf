@@ -1,0 +1,19 @@
+engineImage: oddleaf-engine:local
+collectorImage: oddleaf-collector:local
+pullPolicy: IfNotPresent
+imagePullSecrets: []
+engineSecret: oddleaf-engine
+collectorSecret: oddleaf-collector
+publicUrl: http://127.0.0.1:8000
+storage:
+  size: 10Gi
+  className: ""
+  existingClaim: ""
+# No ALS listener outside the pod unless selected. Use a Secret with tls.crt, tls.key and ca.crt.
+als:
+  enabled: false
+  tlsSecret: ""
+engineResources:
+  requests: {cpu: 100m, memory: 256Mi}
+collectorResources:
+  requests: {cpu: 50m, memory: 64Mi}

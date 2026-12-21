@@ -16,6 +16,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   const headers: Record<string, string> = {
     Accept: 'application/json',
   };
+  if (method !== 'GET') headers['X-Oddleaf-Request'] = 'console';
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -26,6 +27,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
+  if (resp.status === 401 && path.startsWith('/v1/')) window.dispatchEvent(new Event('oddleaf-unauthorized'));
   if (!resp.ok) {
     let detail = resp.statusText;
     let payload: unknown = undefined;

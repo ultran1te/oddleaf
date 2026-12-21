@@ -1,0 +1,47 @@
+name: oddleaf
+services:
+  engine:
+    image: oddleaf-engine:local
+    build:
+      context: ..
+      dockerfile: engine/Dockerfile
+    restart: unless-stopped
+    env_file: ./private/engine.env
+    environment:
+      ODDLEAF_AUTH_MODE: dashboard
+      ODDLEAF_PUBLIC_URL: "${ODDLEAF_PUBLIC_URL:-http://127.0.0.1:8000}"
+      ODDLEAF_TRACE_DIR: /data/traces
+      ODDLEAF_PRIORS_CHECKPOINT_PATH: /data/priors.json
+    ports: ["127.0.0.1:${ODDLEAF_HOST_PORT:-8000}:8000"]
+    volumes: ["state:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=3)"]
+      interval: 5s
+      retries: 15
+  collector:
+    image: oddleaf-collector:local
+    build: ../collector
+    restart: unless-stopped
+    depends_on:
+      engine:
+        condition: service_healthy
+    env_file: ./private/collector.env
+    environment:
+      ODDLEAF_ENGINE_URL: http://engine:8000/v1/ingest
+      ODDLEAF_GRPC_ADDR: ":9090"
+      ODDLEAF_ADMIN_ADDR: "127.0.0.1:9091"
+    ports: ["127.0.0.1:${ODDLEAF_ALS_PORT:-9090}:9090"]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD","wget","-qO-","http://127.0.0.1:9091/healthz"]
+      interval: 5s
+      retries: 15
+volumes:
+  state:

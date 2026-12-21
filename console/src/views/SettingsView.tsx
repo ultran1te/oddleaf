@@ -111,7 +111,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const selectedSvc = diagSvc && calibration[diagSvc] ? diagSvc : serviceNames[0] ?? '';
   const activeCal = selectedSvc ? calibration[selectedSvc] : null;
 
-  const canWrite = me?.permissions?.policy_write ?? true;
+  const canWrite = me?.permissions?.policy_write ?? false;
   const isFileManaged = me?.auth_mode === 'file-managed';
   const mutationsDisabled = !canWrite || isFileManaged;
 
@@ -1095,15 +1095,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             <span>
               <span className="id-label">Signed-in operator</span>
-              <span className="mono id-val">{me?.operator ?? 'local-admin'}</span>
+              <span className="mono id-val">{me?.operator ?? '—'}</span>
             </span>
             <span>
               <span className="id-label">Console role</span>
-              <span className="id-val" style={{ textTransform: 'capitalize' }}>{me?.role ?? 'admin'}</span>
+              <span className="id-val" style={{ textTransform: 'capitalize' }}>{me?.role ?? 'unknown'}</span>
             </span>
             <span>
               <span className="id-label">Auth mode</span>
-              <span className="mono id-val">{me?.auth_mode ?? 'dev-local'}</span>
+              <span className="mono id-val">{me?.auth_mode ?? '—'}</span>
             </span>
           </div>
 
