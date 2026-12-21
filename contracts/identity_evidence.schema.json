@@ -1,0 +1,399 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oddleaf.local/contracts/identity_evidence.schema.json",
+  "title": "IdentityEvidence",
+  "description": "Versioned, structured, pseudonymous identity evidence attached to TelemetryEvent by oddleaf-collector and evaluated per-event by oddleaf-engine. NEVER contains raw bearer tokens, cookies, API keys, passwords, emails, or unhashed subject/tenant identifiers.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "origin",
+    "principal",
+    "credential",
+    "role_evidence",
+    "tenant_evidence",
+    "decision"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "oddleaf.identity.v1",
+      "description": "Wire schema version for IdentityEvidence. Unknown or ambiguous versions must be rejected for policy."
+    },
+    "origin": {
+      "$ref": "#/$defs/IdentityOrigin"
+    },
+    "principal": {
+      "$ref": "#/$defs/IdentityPrincipal"
+    },
+    "credential": {
+      "$ref": "#/$defs/IdentityCredential"
+    },
+    "role_evidence": {
+      "$ref": "#/$defs/IdentityRoleEvidence"
+    },
+    "tenant_evidence": {
+      "$ref": "#/$defs/IdentityTenantEvidence"
+    },
+    "decision": {
+      "$ref": "#/$defs/IdentityDecision"
+    }
+  },
+  "$defs": {
+    "SourceKind": {
+      "type": "string",
+      "enum": [
+        "oidc_jwt",
+        "gateway_context",
+        "app_middleware",
+        "unverified_projection",
+        "traffic_only"
+      ]
+    },
+    "PrincipalKind": {
+      "type": "string",
+      "enum": [
+        "human",
+        "workload",
+        "unknown"
+      ]
+    },
+    "EvidenceStatus": {
+      "type": "string",
+      "enum": [
+        "present",
+        "explicitly_empty",
+        "missing",
+        "invalid",
+        "stale",
+        "conflict"
+      ]
+    },
+    "ReasonCode": {
+      "type": "string",
+      "enum": [
+        "verified_oidc_access_token",
+        "verified_gateway_context",
+        "verified_app_middleware",
+        "legacy_unverified_projection",
+        "traffic_only_no_identity",
+        "untrusted_collector",
+        "collector_scope_mismatch",
+        "unconfigured_issuer",
+        "issuer_mismatch",
+        "audience_mismatch",
+        "invalid_token_class_id_token",
+        "invalid_token_class_refresh_token",
+        "unsupported_token_profile",
+        "opaque_or_encrypted_token",
+        "invalid_signature",
+        "disallowed_algorithm",
+        "token_expired",
+        "token_not_yet_valid",
+        "missing_subject",
+        "unknown_kid_refresh_queued",
+        "jwks_unavailable_within_grace",
+        "jwks_trust_cutoff_exceeded",
+        "missing_role_claim",
+        "role_explicitly_empty",
+        "role_type_or_overflow_invalid",
+        "role_stale_or_expired",
+        "role_source_disabled",
+        "role_conflict",
+        "tenant_conflict",
+        "resource_owner_missing",
+        "untrusted_client_header_ignored",
+        "gateway_auth_failed_or_missing",
+        "assertion_stale",
+        "assertion_replay_rejected",
+        "ambiguous_evidence_version",
+        "out_of_order_authority_not_resurrected"
+      ]
+    },
+    "IdentityOrigin": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "collector_id",
+        "source_id",
+        "service",
+        "mapping_revision",
+        "policy_revision",
+        "capture_time_ms",
+        "verification_time_ms",
+        "source_kind",
+        "trust_domain"
+      ],
+      "properties": {
+        "collector_id": {
+          "type": "string",
+          "description": "Collector identifier authenticated by transport (may be empty for local/offline tools)."
+        },
+        "source_id": {
+          "type": "string",
+          "description": "Configured IdentitySource name (empty for traffic_only or legacy_unverified_projection)."
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Bound API service name from deployment configuration."
+        },
+        "mapping_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Monotonic integer revision of the IdentitySource mapping applied."
+        },
+        "policy_revision": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Monotonic integer revision of the policy snapshot when evaluated (0 at collector emission)."
+        },
+        "capture_time_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Unix epoch milliseconds when the request was captured."
+        },
+        "verification_time_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Unix epoch milliseconds when identity evidence was verified."
+        },
+        "source_kind": {
+          "$ref": "#/$defs/SourceKind"
+        },
+        "trust_domain": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Deployment trust domain namespace included in HMAC principal derivation."
+        }
+      }
+    },
+    "IdentityPrincipal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principal_id",
+        "principal_kind",
+        "issuer_or_namespace",
+        "delegated_actor_id",
+        "client_id"
+      ],
+      "properties": {
+        "principal_id": {
+          "type": ["string", "null"],
+          "pattern": "^(usr|wkl|prn)_[0-9a-f]{32}$",
+          "description": "Domain-separated 128-bit HMAC pseudonym: usr_ (human), wkl_ (workload), prn_ (unknown). Null when unverified or unresolved."
+        },
+        "principal_kind": {
+          "$ref": "#/$defs/PrincipalKind"
+        },
+        "issuer_or_namespace": {
+          "type": ["string", "null"],
+          "description": "Exact verified OIDC issuer URL or stable gateway/application principal namespace."
+        },
+        "delegated_actor_id": {
+          "type": ["string", "null"],
+          "pattern": "^(usr|wkl|prn)_[0-9a-f]{32}$",
+          "description": "Optional domain-separated 128-bit HMAC pseudonym of a configured delegated actor."
+        },
+        "client_id": {
+          "type": ["string", "null"],
+          "description": "Optional calling OAuth client ID (e.g. azp/client_id) or workload client identifier."
+        }
+      }
+    },
+    "IdentityCredential": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "credential_id",
+        "session_id",
+        "presented_kind"
+      ],
+      "properties": {
+        "credential_id": {
+          "type": ["string", "null"],
+          "description": "Rotating credential pseudonym compatible with actor_id (e.g. tok:<hex16>, sess:<hex16>, basic:<hex16>). Strictly separate from principal_id."
+        },
+        "session_id": {
+          "type": ["string", "null"],
+          "pattern": "^sid_[0-9a-f]{32}$",
+          "description": "Optional domain-separated 128-bit HMAC session pseudonym."
+        },
+        "presented_kind": {
+          "type": ["string", "null"],
+          "description": "Classification of presented credential (e.g. oidc_access_token, opaque_bearer, gateway_session, api_key, cookie, none)."
+        }
+      }
+    },
+    "IdentityRoleSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "namespace",
+        "pointer",
+        "roles",
+        "freshness_ms",
+        "max_age_ms",
+        "status"
+      ],
+      "properties": {
+        "namespace": {
+          "type": "string",
+          "description": "Scoped role namespace (e.g. orders-api, realm)."
+        },
+        "pointer": {
+          "type": "string",
+          "description": "RFC 6901 JSON Pointer evaluated for this role source."
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Deduplicated, sorted allowlisted role identifiers extracted from this pointer."
+        },
+        "freshness_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Unix epoch milliseconds when this role assertion/claim was verified or issued."
+        },
+        "max_age_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Configured maximum role validity age in milliseconds."
+        },
+        "status": {
+          "$ref": "#/$defs/EvidenceStatus"
+        }
+      }
+    },
+    "IdentityRoleEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "roles",
+        "sources",
+        "status"
+      ],
+      "properties": {
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": "Deduplicated, sorted verified role set across non-conflicting configured sources."
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/IdentityRoleSource"
+          },
+          "description": "Per-pointer role extraction provenance."
+        },
+        "status": {
+          "$ref": "#/$defs/EvidenceStatus"
+        }
+      }
+    },
+    "IdentityTenantEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issuer_directory",
+        "memberships",
+        "active_tenant",
+        "active_tenant_source",
+        "resource_owner_tenant",
+        "resource_owner_source",
+        "status"
+      ],
+      "properties": {
+        "issuer_directory": {
+          "type": ["string", "null"],
+          "description": "Optional issuer directory/realm identifier (informational; never inferred as resource owner)."
+        },
+        "memberships": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^org_[0-9a-f]{32}$"
+          },
+          "description": "Optional deduplicated list of 128-bit HMAC tenant membership pseudonyms."
+        },
+        "active_tenant": {
+          "type": ["string", "null"],
+          "pattern": "^org_[0-9a-f]{32}$",
+          "description": "Optional 128-bit HMAC pseudonym of the actor's active application tenant."
+        },
+        "active_tenant_source": {
+          "type": ["string", "null"],
+          "description": "Provenance pointer/source for active_tenant."
+        },
+        "resource_owner_tenant": {
+          "type": ["string", "null"],
+          "pattern": "^org_[0-9a-f]{32}$",
+          "description": "Optional 128-bit HMAC pseudonym of the verified resource owner tenant (distinct from active_tenant)."
+        },
+        "resource_owner_source": {
+          "type": ["string", "null"],
+          "description": "Provenance pointer/source for resource_owner_tenant."
+        },
+        "status": {
+          "$ref": "#/$defs/EvidenceStatus"
+        }
+      }
+    },
+    "IdentityDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "token_valid",
+        "authentication_confirmed",
+        "policy_eligible",
+        "authority_used",
+        "reason_codes",
+        "expires_at_ms",
+        "policy_effect"
+      ],
+      "properties": {
+        "token_valid": {
+          "type": ["boolean", "null"],
+          "description": "True/false when cryptographic token verification ran; null when no token was cryptographically verified (e.g. gateway_context or traffic_only)."
+        },
+        "authentication_confirmed": {
+          "type": "boolean",
+          "description": "True only when the authenticating boundary confirmed the credential/session was actually used for this request."
+        },
+        "policy_eligible": {
+          "type": "boolean",
+          "description": "True only when verified evidence meets all source, freshness, and mode requirements to participate in policy."
+        },
+        "authority_used": {
+          "type": ["string", "null"],
+          "description": "Authority source used for this event decision (e.g. oidc_jwt, gateway_context, app_middleware, unverified_projection, none)."
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReasonCode"
+          },
+          "description": "Bounded catalog reason codes explaining verification and eligibility outcome."
+        },
+        "expires_at_ms": {
+          "type": ["integer", "null"],
+          "minimum": 0,
+          "description": "Earliest validity expiration cutoff in Unix epoch milliseconds across token, assertion, role max age, and key trust deadline."
+        },
+        "policy_effect": {
+          "type": ["string", "null"],
+          "description": "Observed or evaluated policy effect (e.g. observe, eligible, none, staff_exempt, denied_untrusted)."
+        }
+      }
+    }
+  }
+}

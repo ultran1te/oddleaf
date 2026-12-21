@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oddleaf.local/contracts/telemetry_event.schema.json",
+  "title": "TelemetryEvent",
+  "description": "Normalized Layer-1 API request/response metadata emitted by the Go collector (Envoy ALS or proxy mode) to the Python behavioral engine. NEVER contains raw credentials or raw PII payloads.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "event_id",
+    "timestamp_ms",
+    "service",
+    "actor_id",
+    "actor_type",
+    "client_ip",
+    "method",
+    "route_template",
+    "status_code",
+    "latency_ms",
+    "req_bytes",
+    "resp_bytes"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "event_id": { "type": "string", "description": "Unique UUID/ULID per observed request." },
+    "timestamp_ms": { "type": "integer", "description": "Unix epoch milliseconds when request started." },
+    "service": { "type": "string", "description": "Upstream service/app identifier (e.g. gitea, pocketbase, juiceshop)." },
+    "actor_id": {
+      "type": "string",
+      "description": "Salted SHA-256 prefix (e.g. 'tok:<hex16>', 'sess:<hex16>', or 'anon:<ip_hash16>'). Never raw credentials."
+    },
+    "actor_type": {
+      "type": "string",
+      "enum": ["api_token", "session", "basic_auth", "anonymous"]
+    },
+    "client_ip": { "type": "string", "description": "Client IP address (XFF-aware or downstream peer IP)." },
+    "asn": { "type": ["string", "null"], "description": "Optional ASN label or subnet bucket." },
+    "user_agent": { "type": "string", "default": "" },
+    "tls_fingerprint": { "type": "string", "default": "", "description": "JA4 or TLS version+cipher fingerprint when available." },
+    "header_fingerprint": { "type": "string", "default": "", "description": "Stable hash of sorted/ordered non-volatile request header names." },
+    "method": { "type": "string", "description": "HTTP method uppercase (GET, POST, PUT, PATCH, DELETE, etc.)." },
+    "route_template": {
+      "type": "string",
+      "description": "Normalized route path with dynamic segments replaced by typed placeholders (e.g. /api/v1/repos/{str}/{str}/issues/{int})."
+    },
+    "raw_path_depth": { "type": "integer", "minimum": 0 },
+    "query_keys": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Sorted query parameter keys (never raw sensitive values)."
+    },
+    "extracted_ids": {
+      "type": "array",
+      "description": "Hashed dynamic path/query ID values preserved for Layer-2 cardinality, novelty, sequentiality, and cross-actor IDOR analysis.",
+      "items": {
+        "type": "object",
+        "required": ["slot", "value_hash", "kind"],
+        "properties": {
+          "slot": { "type": "string", "description": "Positional or named slot (e.g. 'path:3' or 'query:user_id')." },
+          "value_hash": { "type": "string", "description": "Salted short hash of the ID value." },
+          "kind": { "type": "string", "enum": ["int", "uuid", "hex", "slug", "other"] },
+          "numeric_value": { "type": ["integer", "null"], "description": "Optional integer value when kind=='int' for monotonic/sequential detection." }
+        }
+      }
+    },
+    "is_doc_or_recon_path": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when route matches OpenAPI/Swagger/GraphQL introspection/docs/robots/well-known discovery paths."
+    },
+    "requested_page_size": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "Optional integer page/limit magnitude extracted from generic pagination query params (e.g. perPage, limit, page_size). Never raw PII."
+    },
+    "jwt_sub_hash": {
+      "type": ["string", "null"],
+      "description": "LEGACY DIAGNOSTIC ONLY (unverified_projection): passively projected salted HMAC-16 of the unsigned JWT subject claim ('sub:<hex16>'). MUST NEVER grant verified principal joins, staff exceptions, or tenant routing."
+    },
+    "jwt_role": {
+      "type": ["string", "null"],
+      "maxLength": 32,
+      "pattern": "^[a-z0-9_-]{1,32}$",
+      "description": "LEGACY DIAGNOSTIC ONLY (unverified_projection): passively projected normalized role string from unsigned JWT claims. MUST NEVER grant staff exemptions or trusted policy effects."
+    },
+    "jwt_org_hash": {
+      "type": ["string", "null"],
+      "description": "LEGACY DIAGNOSTIC ONLY (unverified_projection): passively projected salted HMAC-16 of unsigned JWT org/tenant claim ('org:<hex16>'). MUST NEVER drive trusted tenant routing or trace partitioning."
+    },
+    "jwt_iat_ms": {
+      "type": ["integer", "null"],
+      "minimum": 0,
+      "description": "LEGACY DIAGNOSTIC ONLY (unverified_projection): passively projected unsigned JWT issued-at timestamp in Unix epoch milliseconds."
+    },
+    "identity_evidence": {
+      "oneOf": [
+        { "$ref": "./identity_evidence.schema.json" },
+        { "type": "null" }
+      ],
+      "description": "Optional versioned identity evidence (schema_version: oddleaf.identity.v1) produced by the collector identity verifier/mapper and validated per-event by the engine."
+    },
+    "status_code": { "type": "integer", "minimum": 0, "maximum": 599 },
+    "latency_ms": { "type": "number", "minimum": 0 },
+    "req_bytes": { "type": "integer", "minimum": 0 },
+    "resp_bytes": { "type": "integer", "minimum": 0 }
+  }
+}

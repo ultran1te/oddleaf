@@ -1,0 +1,41 @@
+# Narrowly scoped gitleaks v8.24+ configuration for Oddleaf.
+#
+# Uses `condition = "AND"` with exact file paths AND exact verified synthetic
+# fixture literals so no broad directory or wildcard exclusions exist.
+#
+#   - collector/internal/fingerprint/fingerprint_test.go: unit-test HMAC input strings
+#   - collector/internal/identity/identity_test.go: unit-test synthetic M2M credential ID
+#   - collector/internal/ingestlog/contract_test.go: synthetic ALB/secret-redaction log fixtures
+#   - engine/tests/test_trace_and_mcp.py: synthetic loopback test collector bearer tokens
+#   - engine/tests/test_v070_console_dx_api.py: synthetic loopback webhook HMAC test secret
+
+title = "Oddleaf gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+condition = "AND"
+regexTarget = "line"
+paths = [
+    '(^|/)collector/internal/fingerprint/fingerprint_test\.go$',
+    '(^|/)collector/internal/identity/identity_test\.go$',
+    '(^|/)collector/internal/identity/replay_store_test\.go$',
+    '(^|/)collector/internal/ingestlog/contract_test\.go$',
+    '(^|/)engine/tests/test_identity_sources_engine\.py$',
+    '(^|/)engine/tests/test_trace_and_mcp\.py$',
+    '(^|/)engine/tests/test_v070_console_dx_api\.py$',
+]
+regexes = [
+    'gitea_pat_secret_1234567890abcdef',
+    'sk_live_verysecretapikey98765',
+    'tok:m2m0000000000001',
+    'req_crashed_prior_000[12]',
+    'app/prod-alb/50dc6c495c0c9188',
+    'sk_live_ApiKeySecret_77665544',
+    'coltok_edge_02_secret_1234',
+    'coltok_billing_secret_9876',
+    'coltok_live_boundary_1234',
+    'coltok_truth_secret_1234',
+    'whsec_live_test_123',
+]

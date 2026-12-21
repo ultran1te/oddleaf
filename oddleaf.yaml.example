@@ -1,0 +1,14 @@
+# Optional policy for one staging service. Set ODDLEAF_POLICY_PATH to this file.
+# Replace these network examples with known office or VPN addresses.
+# Leave staff exceptions disabled until you have a verified identity source.
+mode: observe
+
+trusted_cidrs:
+  - "192.0.2.0/28"
+
+known_nat_ips:
+  - "198.51.100.50"
+
+sensitive_routes:
+  - "/api/invoices"
+  - "/api/customers"

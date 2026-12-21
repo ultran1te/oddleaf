@@ -1,0 +1,82 @@
+# ==============================================================================
+# Oddleaf Default Local Sandbox Envoy Config — Strictly Credential-Free ALS
+#
+# NEVER logs raw `authorization`, `x-api-key`, or `cookie` headers over ALS.
+# For verified edge identity via Envoy `jwt_authn` + Lua `oddleaf.identity`
+# minimization over mTLS gRPC ALS, see:
+#   examples/identity/envoy/envoy-jwt-metadata.yaml
+# ==============================================================================
+admin:
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: 9901
+
+static_resources:
+  listeners:
+    - name: listener_invoices
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 8080
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingress_invoices
+                codec_type: AUTO
+                use_remote_address: false
+                access_log:
+                  - name: envoy.access_loggers.http_grpc
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.grpc.v3.HttpGrpcAccessLogConfig
+                      common_config:
+                        log_name: "invoices"
+                        transport_api_version: V3
+                        buffer_flush_interval: 0.2s
+                        grpc_service:
+                          envoy_grpc:
+                            cluster_name: oddleaf_collector
+                      additional_request_headers_to_log:
+                        - "x-request-id"
+                        - "x-forwarded-for"
+                        - "accept"
+                        - "content-type"
+                route_config:
+                  name: invoices_route
+                  virtual_hosts:
+                    - name: invoices_service
+                      domains: ["*"]
+                      routes:
+                        - match:
+                            prefix: "/"
+                          direct_response:
+                            status: 200
+                            body:
+                              inline_string: '{"demo":true}'
+                http_filters:
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+    - name: oddleaf_collector
+      type: LOGICAL_DNS
+      dns_lookup_family: V4_ONLY
+      connect_timeout: 1s
+      lb_policy: ROUND_ROBIN
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config:
+            http2_protocol_options: {}
+      load_assignment:
+        cluster_name: oddleaf_collector
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: oddleaf-collector
+                      port_value: 9090

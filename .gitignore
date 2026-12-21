@@ -1,0 +1,45 @@
+# OS / Editor
+.DS_Store
+*.swp
+
+# Go
+collector/bin/
+*.test
+
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Sandbox runtime data & logs
+sandbox/data/
+*.log
+*.ndjson
+*.db-wal
+*.db-shm
+*.sqlite3-journal
+
+# Console dependencies
+console/node_modules/
+
+# Local secrets / env
+.env
+.env.local
+.claude/
+
+# Local artifacts and private configuration
+/exports/
+/.test-output/
+/console/dist/
+.env.*
+*.pem
+*.key
+*.db
+*.sqlite*
+/collector/oddleaf-collector
+/.oddleaf-identity-state/
+identity.yaml
+oddleaf.yaml
+*.journal

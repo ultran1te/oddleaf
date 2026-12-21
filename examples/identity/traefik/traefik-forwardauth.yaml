@@ -1,0 +1,83 @@
+# Secret-Free Traefik v3 ForwardAuth + Oddleaf Gateway Context Example
+# Pinned image: traefik:v3.2
+#
+# SECURITY PROPERTIES:
+# 1. Explicit middleware ordering: `strip-spoofed-identity-headers` runs BEFORE
+#    `orders-forward-auth` so even if the auth service omits an optional header
+#    (e.g. X-Verified-Roles or X-Verified-Tenant), client-supplied values are ALREADY
+#    removed and can never pass through.
+# 2. Access logs explicitly DROP Authorization, Cookie, and X-API-Key.
+# 3. Only whitelisted X-Verified-* headers emitted by the trusted ForwardAuth service
+#    are kept in the protected local emitter / adapter stream.
+# 4. Removal: remove the Oddleaf accessLog fields block; ForwardAuth and routing stay intact.
+
+# --- Static configuration snippet (traefik.yaml) ---
+# accessLog:
+#   format: json
+#   filePath: /var/log/traefik/oddleaf-access.jsonl
+#   fields:
+#     defaultMode: keep
+#     headers:
+#       defaultMode: drop
+#       names:
+#         Authorization: drop
+#         Cookie: drop
+#         X-Api-Key: drop
+#         User-Agent: keep
+#         X-Request-Id: keep
+#         # Only populated AFTER strip-spoofed-identity-headers + orders-forward-auth succeed:
+#         X-Verified-Auth: keep
+#         X-Verified-Principal: keep
+#         X-Verified-Roles: keep
+#         X-Verified-Tenant: keep
+
+# --- Dynamic configuration (dynamic/orders-api.yaml) ---
+http:
+  routers:
+    orders-api:
+      rule: "Host(`orders.example.com`) && PathPrefix(`/api/`)"
+      entryPoints:
+        - websecure
+      tls: {}
+      # Middleware order is security-critical: strip client headers FIRST, then run ForwardAuth.
+      middlewares:
+        - strip-spoofed-identity-headers
+        - orders-forward-auth
+      service: orders-api-svc
+
+  middlewares:
+    # Step 1: Remove any client-supplied lookalike identity headers before auth runs.
+    # Guarantees that omitted headers in ForwardAuth responses NEVER leave client values intact.
+    strip-spoofed-identity-headers:
+      headers:
+        customRequestHeaders:
+          X-User: ""
+          X-User-Id: ""
+          X-Forwarded-User: ""
+          X-Auth-User: ""
+          X-Roles: ""
+          X-Tenant-Id: ""
+          X-Org-Id: ""
+          X-Verified-Auth: ""
+          X-Verified-Principal: ""
+          X-Verified-Roles: ""
+          X-Verified-Tenant: ""
+
+    # Step 2: Existing Traefik ForwardAuth middleware copying ONLY whitelisted outputs.
+    # IMPORTANT: The ForwardAuth service MUST return explicit `X-Verified-Auth: true`
+    # and empty values for omitted optional claims so fields are cleanly replaced.
+    orders-forward-auth:
+      forwardAuth:
+        address: "https://auth-verifier.internal:8443/verify"
+        trustForwardHeader: false
+        authResponseHeaders:
+          - "X-Verified-Auth"
+          - "X-Verified-Principal"
+          - "X-Verified-Roles"
+          - "X-Verified-Tenant"
+
+  services:
+    orders-api-svc:
+      loadBalancer:
+        servers:
+          - url: "http://orders-api:8080"

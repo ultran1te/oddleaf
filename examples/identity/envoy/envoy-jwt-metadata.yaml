@@ -1,0 +1,209 @@
+# Secret-Free Envoy v3 + Oddleaf ALS Identity Example
+# Pinned image: envoyproxy/envoy:v1.32.2
+#
+# SECURITY PROPERTIES:
+# 1. ZERO raw credentials on the ALS wire: `authorization`, `x-api-key`, and `cookie`
+#    are intentionally ABSENT from `additional_request_headers_to_log`.
+# 2. Existing `envoy.filters.http.jwt_authn` verifies the JWT signature, issuer, and
+#    audience at the gateway boundary and writes ONLY a minimized, whitelisted subset
+#    into dynamic metadata `oddleaf.identity` (never the raw token or full claims).
+# 3. Inbound client-supplied lookalike headers (`x-user`, `x-roles`, `x-tenant-id`)
+#    are stripped before routing and never read by Oddleaf.
+# 4. Traffic-only fallback: removing `envoy.filters.http.lua` and `access_log` leaves
+#    upstream routing, HTTP status, headers, and application auth decisions unchanged.
+# 5. Clean removal: delete the `access_log` block and `oddleaf_collector` cluster below.
+
+admin:
+  address:
+    socket_address:
+      address: 127.0.0.1
+      port_value: 9901
+
+static_resources:
+  listeners:
+    - name: listener_orders_api
+      address:
+        socket_address:
+          address: 0.0.0.0
+          port_value: 8080
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: ingress_orders_api
+                codec_type: AUTO
+                generate_request_id: true
+                use_remote_address: true
+                xff_num_trusted_hops: 1
+                access_log:
+                  - name: envoy.access_loggers.http_grpc
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.access_loggers.grpc.v3.HttpGrpcAccessLogConfig
+                      common_config:
+                        log_name: "orders-api"
+                        transport_api_version: V3
+                        buffer_flush_interval: 0.2s
+                        grpc_service:
+                          envoy_grpc:
+                            cluster_name: oddleaf_collector
+                      # Secret-free header allowlist: NEVER include authorization, cookie, or x-api-key.
+                      additional_request_headers_to_log:
+                        - "accept"
+                        - "content-type"
+                        - "x-forwarded-for"
+                        - "x-request-id"
+                route_config:
+                  name: orders_api_routes
+                  virtual_hosts:
+                    - name: orders_api_vhost
+                      domains: ["*"]
+                      request_headers_to_remove:
+                        - "x-user"
+                        - "x-user-id"
+                        - "x-forwarded-user"
+                        - "x-auth-user"
+                        - "x-roles"
+                        - "x-tenant-id"
+                        - "x-org-id"
+                      routes:
+                        - match:
+                            prefix: "/"
+                          route:
+                            cluster: orders-api-upstream
+                            timeout: 30s
+                http_filters:
+                  # Existing gateway JWT authentication filter (verifies at the auth boundary).
+                  - name: envoy.filters.http.jwt_authn
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
+                      providers:
+                        keycloak_orders:
+                          issuer: "https://login.example.com/realms/work"
+                          audiences:
+                            - "orders-api"
+                          forward: true
+                          payload_in_metadata: "verified_jwt"
+                          remote_jwks:
+                            http_uri:
+                              uri: "https://login.example.com/realms/work/protocol/openid-connect/certs"
+                              cluster: keycloak_jwks
+                              timeout: 3s
+                            cache_duration: 300s
+                      rules:
+                        - match:
+                            prefix: "/api/"
+                          requires:
+                            provider_name: "keycloak_orders"
+
+                  # Minimize verified_jwt into sanitized `oddleaf.identity` dynamic metadata ONLY.
+                  # Raw JWTs, emails, names, and full claim payloads are never copied.
+                  - name: envoy.filters.http.lua
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.lua.v3.Lua
+                      default_source_code:
+                        inline_string: |
+                          function envoy_on_request(request_handle)
+                            local jwt_meta = request_handle:streamInfo():dynamicMetadata():get("envoy.filters.http.jwt_authn")
+                            if jwt_meta == nil or jwt_meta["verified_jwt"] == nil then
+                              return
+                            end
+                            local claims = jwt_meta["verified_jwt"]
+                            if claims["typ"] ~= "Bearer" or claims["sub"] == nil then
+                              request_handle:streamInfo():dynamicMetadata():set("envoy.filters.http.jwt_authn", "verified_jwt", {})
+                              return
+                            end
+                            local roles = {}
+                            if claims["resource_access"] ~= nil and claims["resource_access"]["orders-api"] ~= nil then
+                              local raw_roles = claims["resource_access"]["orders-api"]["roles"]
+                              if type(raw_roles) == "table" then
+                                for _, r in ipairs(raw_roles) do
+                                  if r == "support" or r == "reader" then
+                                    table.insert(roles, r)
+                                  end
+                                end
+                              end
+                            end
+                            local kind = "human"
+                            if type(claims["preferred_username"]) == "string" and string.sub(claims["preferred_username"], 1, 16) == "service-account-" then
+                              kind = "workload"
+                            end
+                            request_handle:streamInfo():dynamicMetadata():set("oddleaf.identity", "authenticated", true)
+                            request_handle:streamInfo():dynamicMetadata():set("oddleaf.identity", "issuer", claims["iss"])
+                            request_handle:streamInfo():dynamicMetadata():set("oddleaf.identity", "issued_at_ms", os.time() * 1000)
+                            request_handle:streamInfo():dynamicMetadata():set("oddleaf.identity", "principal", {
+                              id = claims["sub"],
+                              kind = kind,
+                              roles = roles
+                            })
+                            -- Scrub raw decoded JWT claims (email, preferred_username, full payload) before ALS flush.
+                            request_handle:streamInfo():dynamicMetadata():set("envoy.filters.http.jwt_authn", "verified_jwt", {})
+                          end
+
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+
+  clusters:
+    - name: orders-api-upstream
+      type: STRICT_DNS
+      connect_timeout: 2s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: orders-api-upstream
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: orders-api
+                      port_value: 8080
+
+    - name: keycloak_jwks
+      type: STRICT_DNS
+      connect_timeout: 3s
+      lb_policy: ROUND_ROBIN
+      load_assignment:
+        cluster_name: keycloak_jwks
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: login.example.com
+                      port_value: 443
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          sni: "login.example.com"
+
+    # Authenticated mTLS gRPC transport from Envoy edge peer to oddleaf-collector.
+    - name: oddleaf_collector
+      type: STRICT_DNS
+      connect_timeout: 1s
+      lb_policy: ROUND_ROBIN
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config:
+            http2_protocol_options: {}
+      transport_socket:
+        name: envoy.transport_sockets.tls
+        typed_config:
+          "@type": type.googleapis.com/envoy.extensions.transport_sockets.tls.v3.UpstreamTlsContext
+          common_tls_context:
+            tls_certificates:
+              - certificate_chain: { filename: "/etc/oddleaf/certs/orders-ingress-mtls.crt" }
+                private_key: { filename: "/etc/oddleaf/certs/orders-ingress-mtls.key" }
+            validation_context:
+              trusted_ca: { filename: "/etc/oddleaf/certs/ca.crt" }
+      load_assignment:
+        cluster_name: oddleaf_collector
+        endpoints:
+          - lb_endpoints:
+              - endpoint:
+                  address:
+                    socket_address:
+                      address: oddleaf-collector
+                      port_value: 9090

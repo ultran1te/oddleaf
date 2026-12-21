@@ -1,0 +1,498 @@
+{
+  "schema_version": "oddleaf.identity.v1",
+  "hmac_algorithm": "HMAC-SHA256",
+  "digest_bytes": 16,
+  "digest_hex_chars": 32,
+  "length_unit": "utf8_bytes",
+  "principal_formula": "HMAC-SHA256(key=salt, msg=\"oddleaf:principal:v1|\" + len(trust_domain)+\":\"+trust_domain + \"|\" + len(issuer_or_namespace)+\":\"+issuer_or_namespace + \"|\" + len(subject)+\":\"+subject)[:16 bytes -> 32 lowercase hex]",
+  "principal_prefixes": {
+    "human": "usr_",
+    "workload": "wkl_",
+    "unknown": "prn_"
+  },
+  "tenant_formula": "HMAC-SHA256(key=salt, msg=\"oddleaf:tenant:v1|\" + len(trust_domain)+\":\"+trust_domain + \"|\" + len(namespace)+\":\"+namespace + \"|\" + len(raw_tenant)+\":\"+raw_tenant)[:16 bytes -> 32 lowercase hex]",
+  "tenant_prefix": "org_",
+  "session_formula": "HMAC-SHA256(key=salt, msg=\"oddleaf:session:v1|\" + len(trust_domain)+\":\"+trust_domain + \"|\" + len(issuer_or_namespace)+\":\"+issuer_or_namespace + \"|\" + len(raw_session)+\":\"+raw_session)[:16 bytes -> 32 lowercase hex]",
+  "session_prefix": "sid_",
+  "reason_codes": [
+    "verified_oidc_access_token",
+    "verified_gateway_context",
+    "verified_app_middleware",
+    "legacy_unverified_projection",
+    "traffic_only_no_identity",
+    "untrusted_collector",
+    "collector_scope_mismatch",
+    "unconfigured_issuer",
+    "issuer_mismatch",
+    "audience_mismatch",
+    "invalid_token_class_id_token",
+    "invalid_token_class_refresh_token",
+    "unsupported_token_profile",
+    "opaque_or_encrypted_token",
+    "invalid_signature",
+    "disallowed_algorithm",
+    "token_expired",
+    "token_not_yet_valid",
+    "missing_subject",
+    "unknown_kid_refresh_queued",
+    "jwks_unavailable_within_grace",
+    "jwks_trust_cutoff_exceeded",
+    "missing_role_claim",
+    "role_explicitly_empty",
+    "role_type_or_overflow_invalid",
+    "role_stale_or_expired",
+    "role_source_disabled",
+    "role_conflict",
+    "tenant_conflict",
+    "resource_owner_missing",
+    "untrusted_client_header_ignored",
+    "gateway_auth_failed_or_missing",
+    "assertion_stale",
+    "assertion_replay_rejected",
+    "ambiguous_evidence_version",
+    "out_of_order_authority_not_resurrected"
+  ],
+  "principal_vectors": [
+    {
+      "name": "human_issuer_a",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "subject": "alice-123",
+      "expected_message": "oddleaf:principal:v1|7:default|37:https://login.example.com/realms/work|9:alice-123",
+      "expected_principal_id": "usr_e5b291d6e6103d8d222262227df06573"
+    },
+    {
+      "name": "human_issuer_b_same_sub",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/partner",
+      "subject": "alice-123",
+      "expected_message": "oddleaf:principal:v1|7:default|40:https://login.example.com/realms/partner|9:alice-123",
+      "expected_principal_id": "usr_fb34b6ea22b9f26a94ecb1cff426b533"
+    },
+    {
+      "name": "human_case_sensitive_upper",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "subject": "Alice-123",
+      "expected_message": "oddleaf:principal:v1|7:default|37:https://login.example.com/realms/work|9:Alice-123",
+      "expected_principal_id": "usr_e37444ca29a3b0630ca87624c3c20fb5"
+    },
+    {
+      "name": "workload_service_account",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "workload",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "subject": "service-account-sync",
+      "expected_message": "oddleaf:principal:v1|7:default|37:https://login.example.com/realms/work|20:service-account-sync",
+      "expected_principal_id": "wkl_54f2e2e494154613d94be668b1a35056"
+    },
+    {
+      "name": "unknown_kind_principal",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "unknown",
+      "trust_domain": "default",
+      "issuer_or_namespace": "orders-app",
+      "subject": "opaque-991",
+      "expected_message": "oddleaf:principal:v1|7:default|10:orders-app|10:opaque-991",
+      "expected_principal_id": "prn_032d6d94ce0afb8d3ac767372194b8b6"
+    },
+    {
+      "name": "framing_left_pipe",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "a|b",
+      "subject": "c",
+      "expected_message": "oddleaf:principal:v1|7:default|3:a|b|1:c",
+      "expected_principal_id": "usr_11b3efdc1cf126433901594109a89655"
+    },
+    {
+      "name": "framing_right_pipe",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "a",
+      "subject": "b|c",
+      "expected_message": "oddleaf:principal:v1|7:default|1:a|3:b|c",
+      "expected_principal_id": "usr_b3f9b1dd749fa42a88ed17bfd0657baf"
+    },
+    {
+      "name": "framing_colon_prefix_a",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "1:a|1:b",
+      "subject": "c",
+      "expected_message": "oddleaf:principal:v1|7:default|7:1:a|1:b|1:c",
+      "expected_principal_id": "usr_608c325bd4269ed6e54998b9be36ac70"
+    },
+    {
+      "name": "framing_colon_prefix_b",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "a",
+      "subject": "1:b|1:c",
+      "expected_message": "oddleaf:principal:v1|7:default|1:a|7:1:b|1:c",
+      "expected_principal_id": "usr_917470b342ebef9bb13828fd813b36ac"
+    },
+    {
+      "name": "trust_domain_isolation",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "eu-prod",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "subject": "alice-123",
+      "expected_message": "oddleaf:principal:v1|7:eu-prod|37:https://login.example.com/realms/work|9:alice-123",
+      "expected_principal_id": "usr_616577b99060d7e5dc17fe1a998ad967"
+    },
+    {
+      "name": "utf8_multibyte_subject",
+      "salt": "oddleaf-golden-salt-v1",
+      "principal_kind": "human",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "subject": "\u00fcser-1",
+      "expected_message": "oddleaf:principal:v1|7:default|37:https://login.example.com/realms/work|7:\u00fcser-1",
+      "expected_principal_id": "usr_2a35392099b0381689bc46ce7311c509"
+    }
+  ],
+  "tenant_vectors": [
+    {
+      "name": "tenant_active_org_a",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "namespace": "orders-app",
+      "raw_tenant": "acme-support",
+      "expected_message": "oddleaf:tenant:v1|7:default|10:orders-app|12:acme-support",
+      "expected_tenant_id": "org_67db7b4b19c6354463708b25e56da2ce"
+    },
+    {
+      "name": "tenant_resource_org_b",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "namespace": "orders-app",
+      "raw_tenant": "customer-beta",
+      "expected_message": "oddleaf:tenant:v1|7:default|10:orders-app|13:customer-beta",
+      "expected_tenant_id": "org_89d2a7e5e5b9aecc1e66d5bea8ffd38e"
+    },
+    {
+      "name": "tenant_framing_left",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "namespace": "a|b",
+      "raw_tenant": "c",
+      "expected_message": "oddleaf:tenant:v1|7:default|3:a|b|1:c",
+      "expected_tenant_id": "org_24e75f0ebbaa3d795385902c34f59c73"
+    },
+    {
+      "name": "tenant_framing_right",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "namespace": "a",
+      "raw_tenant": "b|c",
+      "expected_message": "oddleaf:tenant:v1|7:default|1:a|3:b|c",
+      "expected_tenant_id": "org_6f29d8bac27bdbfd7b70615d2fdd1195"
+    }
+  ],
+  "session_vectors": [
+    {
+      "name": "keycloak_sid",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "issuer_or_namespace": "https://login.example.com/realms/work",
+      "raw_session": "9c4f21e8-4a2b-4d0e-9b1c-8f7a6e5d4c3b",
+      "expected_message": "oddleaf:session:v1|7:default|37:https://login.example.com/realms/work|36:9c4f21e8-4a2b-4d0e-9b1c-8f7a6e5d4c3b",
+      "expected_session_id": "sid_67159774f9fb02f441ef01d024636c40"
+    },
+    {
+      "name": "gateway_session",
+      "salt": "oddleaf-golden-salt-v1",
+      "trust_domain": "default",
+      "issuer_or_namespace": "orders-app",
+      "raw_session": "sess-opaque-4421",
+      "expected_message": "oddleaf:session:v1|7:default|10:orders-app|16:sess-opaque-4421",
+      "expected_session_id": "sid_163d2c8c537ae11bf37b1ab8eac3547d"
+    }
+  ],
+  "inequality_assertions": [
+    [
+      "human_issuer_a",
+      "human_issuer_b_same_sub",
+      "identical sub across two issuers must yield distinct principal_id"
+    ],
+    [
+      "human_issuer_a",
+      "human_case_sensitive_upper",
+      "subject matching must preserve case sensitivity"
+    ],
+    [
+      "framing_left_pipe",
+      "framing_right_pipe",
+      "length-delimited tuple framing must distinguish (a|b, c) from (a, b|c)"
+    ],
+    [
+      "framing_colon_prefix_a",
+      "framing_colon_prefix_b",
+      "length-delimited framing must prevent delimiter injection"
+    ],
+    [
+      "human_issuer_a",
+      "trust_domain_isolation",
+      "distinct trust domains must yield distinct principal_id"
+    ]
+  ],
+  "sample_evidence": {
+    "verified_oidc_human_observe": {
+      "schema_version": "oddleaf.identity.v1",
+      "origin": {
+        "collector_id": "collector-prod-1",
+        "source_id": "orders-keycloak",
+        "service": "orders-api",
+        "mapping_revision": 1,
+        "policy_revision": 0,
+        "capture_time_ms": 1766232000000,
+        "verification_time_ms": 1766232000005,
+        "source_kind": "oidc_jwt",
+        "trust_domain": "default"
+      },
+      "principal": {
+        "principal_id": "usr_e5b291d6e6103d8d222262227df06573",
+        "principal_kind": "human",
+        "issuer_or_namespace": "https://login.example.com/realms/work",
+        "delegated_actor_id": null,
+        "client_id": "desk"
+      },
+      "credential": {
+        "credential_id": "tok:0123456789abcdef",
+        "session_id": "sid_67159774f9fb02f441ef01d024636c40",
+        "presented_kind": "oidc_access_token"
+      },
+      "role_evidence": {
+        "roles": [
+          "reader",
+          "support"
+        ],
+        "sources": [
+          {
+            "namespace": "orders-api",
+            "pointer": "/resource_access/orders-api/roles",
+            "roles": [
+              "reader",
+              "support"
+            ],
+            "freshness_ms": 1766232000005,
+            "max_age_ms": 300000,
+            "status": "present"
+          }
+        ],
+        "status": "present"
+      },
+      "tenant_evidence": {
+        "issuer_directory": "https://login.example.com/realms/work",
+        "memberships": [],
+        "active_tenant": null,
+        "active_tenant_source": null,
+        "resource_owner_tenant": null,
+        "resource_owner_source": null,
+        "status": "missing"
+      },
+      "decision": {
+        "token_valid": true,
+        "authentication_confirmed": false,
+        "policy_eligible": false,
+        "authority_used": "oidc_jwt",
+        "reason_codes": [
+          "verified_oidc_access_token"
+        ],
+        "expires_at_ms": 1766232300000,
+        "policy_effect": "observe"
+      }
+    },
+    "verified_oidc_workload": {
+      "schema_version": "oddleaf.identity.v1",
+      "origin": {
+        "collector_id": "collector-prod-1",
+        "source_id": "orders-keycloak",
+        "service": "orders-api",
+        "mapping_revision": 1,
+        "policy_revision": 0,
+        "capture_time_ms": 1766232001000,
+        "verification_time_ms": 1766232001003,
+        "source_kind": "oidc_jwt",
+        "trust_domain": "default"
+      },
+      "principal": {
+        "principal_id": "wkl_54f2e2e494154613d94be668b1a35056",
+        "principal_kind": "workload",
+        "issuer_or_namespace": "https://login.example.com/realms/work",
+        "delegated_actor_id": null,
+        "client_id": "sync"
+      },
+      "credential": {
+        "credential_id": "tok:fedcba9876543210",
+        "session_id": null,
+        "presented_kind": "oidc_access_token"
+      },
+      "role_evidence": {
+        "roles": [],
+        "sources": [
+          {
+            "namespace": "orders-api",
+            "pointer": "/resource_access/orders-api/roles",
+            "roles": [],
+            "freshness_ms": 1766232001003,
+            "max_age_ms": 300000,
+            "status": "missing"
+          }
+        ],
+        "status": "missing"
+      },
+      "tenant_evidence": {
+        "issuer_directory": "https://login.example.com/realms/work",
+        "memberships": [],
+        "active_tenant": null,
+        "active_tenant_source": null,
+        "resource_owner_tenant": null,
+        "resource_owner_source": null,
+        "status": "missing"
+      },
+      "decision": {
+        "token_valid": true,
+        "authentication_confirmed": false,
+        "policy_eligible": false,
+        "authority_used": "oidc_jwt",
+        "reason_codes": [
+          "verified_oidc_access_token",
+          "missing_role_claim"
+        ],
+        "expires_at_ms": 1766232301000,
+        "policy_effect": "observe"
+      }
+    },
+    "verified_gateway_cross_tenant_active": {
+      "schema_version": "oddleaf.identity.v1",
+      "origin": {
+        "collector_id": "collector-prod-1",
+        "source_id": "orders-edge",
+        "service": "orders-api",
+        "mapping_revision": 4,
+        "policy_revision": 0,
+        "capture_time_ms": 1766232010000,
+        "verification_time_ms": 1766232010002,
+        "source_kind": "gateway_context",
+        "trust_domain": "default"
+      },
+      "principal": {
+        "principal_id": "usr_e5b291d6e6103d8d222262227df06573",
+        "principal_kind": "human",
+        "issuer_or_namespace": "https://login.example.com/realms/work",
+        "delegated_actor_id": null,
+        "client_id": "orders-edge"
+      },
+      "credential": {
+        "credential_id": "sess:1122334455667788",
+        "session_id": "sid_163d2c8c537ae11bf37b1ab8eac3547d",
+        "presented_kind": "gateway_session"
+      },
+      "role_evidence": {
+        "roles": [
+          "support"
+        ],
+        "sources": [
+          {
+            "namespace": "orders-api",
+            "pointer": "/principal/roles",
+            "roles": [
+              "support"
+            ],
+            "freshness_ms": 1766232010002,
+            "max_age_ms": 60000,
+            "status": "present"
+          }
+        ],
+        "status": "present"
+      },
+      "tenant_evidence": {
+        "issuer_directory": null,
+        "memberships": [
+          "org_67db7b4b19c6354463708b25e56da2ce"
+        ],
+        "active_tenant": "org_67db7b4b19c6354463708b25e56da2ce",
+        "active_tenant_source": "/context/active_tenant",
+        "resource_owner_tenant": "org_89d2a7e5e5b9aecc1e66d5bea8ffd38e",
+        "resource_owner_source": "/resource/owner_tenant",
+        "status": "present"
+      },
+      "decision": {
+        "token_valid": null,
+        "authentication_confirmed": true,
+        "policy_eligible": true,
+        "authority_used": "gateway_context",
+        "reason_codes": [
+          "verified_gateway_context"
+        ],
+        "expires_at_ms": 1766232070002,
+        "policy_effect": "eligible"
+      }
+    },
+    "legacy_unverified_projection": {
+      "schema_version": "oddleaf.identity.v1",
+      "origin": {
+        "collector_id": "collector-prod-1",
+        "source_id": "",
+        "service": "orders-api",
+        "mapping_revision": 0,
+        "policy_revision": 0,
+        "capture_time_ms": 1766232020000,
+        "verification_time_ms": 1766232020000,
+        "source_kind": "unverified_projection",
+        "trust_domain": "default"
+      },
+      "principal": {
+        "principal_id": null,
+        "principal_kind": "unknown",
+        "issuer_or_namespace": null,
+        "delegated_actor_id": null,
+        "client_id": null
+      },
+      "credential": {
+        "credential_id": "tok:0123456789abcdef",
+        "session_id": null,
+        "presented_kind": "opaque_bearer"
+      },
+      "role_evidence": {
+        "roles": [],
+        "sources": [],
+        "status": "missing"
+      },
+      "tenant_evidence": {
+        "issuer_directory": null,
+        "memberships": [],
+        "active_tenant": null,
+        "active_tenant_source": null,
+        "resource_owner_tenant": null,
+        "resource_owner_source": null,
+        "status": "missing"
+      },
+      "decision": {
+        "token_valid": false,
+        "authentication_confirmed": false,
+        "policy_eligible": false,
+        "authority_used": "unverified_projection",
+        "reason_codes": [
+          "legacy_unverified_projection"
+        ],
+        "expires_at_ms": null,
+        "policy_effect": "none"
+      }
+    }
+  }
+}

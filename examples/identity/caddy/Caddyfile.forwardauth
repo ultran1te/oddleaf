@@ -1,0 +1,74 @@
+# Secret-Free Caddy v2 forward_auth + Oddleaf Gateway Context Example
+# Pinned image: caddy:2.8-alpine
+#
+# SECURITY PROPERTIES:
+# 1. Strips all client-supplied lookalike headers (`request_header -...`) BEFORE
+#    `forward_auth`, ensuring omitted headers in auth responses can NEVER preserve
+#    attacker-supplied client headers.
+# 2. Copies ONLY explicitly allowlisted `X-Verified-*` headers from the trusted
+#    auth service via `copy_headers`.
+# 3. Structured JSON access log explicitly deletes Authorization, Cookie, and X-Api-Key
+#    using Caddy's built-in `log.format.filter` module so raw secrets never hit disk.
+# 4. Removal: remove the `log` block; `forward_auth` and `reverse_proxy` are unaffected.
+
+{
+	admin off
+}
+
+orders.example.com {
+	# Secret-free JSON access log with credential headers explicitly scrubbed.
+	log {
+		output file /var/log/caddy/oddleaf-orders-api.jsonl
+		format filter {
+			wrap json
+			fields {
+				request>headers>Authorization delete
+				request>headers>Cookie delete
+				request>headers>X-Api-Key delete
+				request>headers>Proxy-Authorization delete
+			}
+		}
+	}
+
+	@api path /api/*
+	handle @api {
+		# Wrap in `route` to enforce deterministic directive ordering in Caddy 2.8:
+		# strip client-supplied lookalikes -> forward_auth -> clear unset placeholders -> reverse_proxy.
+		route {
+			# Step 1: Strip any client-supplied lookalike identity headers unconditionally.
+			request_header -X-User
+			request_header -X-User-Id
+			request_header -X-Forwarded-User
+			request_header -X-Auth-User
+			request_header -X-Forwarded-Roles
+			request_header -X-Roles
+			request_header -X-Tenant-Id
+			request_header -X-Org-Id
+			request_header -X-Verified-Auth
+			request_header -X-Verified-Principal
+			request_header -X-Verified-Roles
+			request_header -X-Verified-Tenant
+
+			# Step 2: Existing Caddy forward_auth boundary.
+			# Only copies whitelisted headers on 2xx response from auth-verifier.
+			forward_auth https://auth-verifier.internal:8443 {
+				uri /verify
+				copy_headers X-Verified-Auth X-Verified-Principal X-Verified-Roles X-Verified-Tenant
+			}
+
+			# Step 3: Clean up Caddy 2.8 literal placeholders emitted when auth-verifier
+			# intentionally omits optional headers (such as X-Verified-Roles or X-Verified-Tenant).
+			@unset_roles header_regexp X-Verified-Roles ^\{http\.reverse_proxy\.header\.
+			request_header @unset_roles -X-Verified-Roles
+			@unset_tenant header_regexp X-Verified-Tenant ^\{http\.reverse_proxy\.header\.
+			request_header @unset_tenant -X-Verified-Tenant
+
+			reverse_proxy orders-api:8080
+		}
+	}
+
+	# Traffic-only fallback for public / unauthenticated routes (no identity claimed).
+	handle {
+		reverse_proxy orders-api:8080
+	}
+}

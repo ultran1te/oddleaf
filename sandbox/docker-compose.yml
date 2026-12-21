@@ -1,0 +1,85 @@
+# Local demo only. All host ports are loopback-only.
+name: oddleaf-demo
+services:
+  envoy:
+    image: envoyproxy/envoy:v1.32-latest
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./envoy/envoy.yaml:/etc/envoy/envoy.yaml:ro
+    command: ["-c", "/etc/envoy/envoy.yaml", "--log-level", "info"]
+    depends_on:
+      - oddleaf-collector
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9901 && printf \"GET /ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n\" >&3 && head -n1 <&3 | grep -q \"200 OK\"'"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  oddleaf-collector:
+    build:
+      context: ../collector
+      dockerfile: Dockerfile
+    # Internal gRPC ALS (:9090) stays strictly private on the Compose network.
+    # Only the read-only health/metrics endpoint (:9091) is bound to host loopback.
+    ports:
+      - "127.0.0.1:9091:9091"
+    environment:
+      ODDLEAF_GRPC_ADDR: ":9090"
+      ODDLEAF_ADMIN_ADDR: ":9091"
+      ODDLEAF_ENGINE_URL: "http://oddleaf-engine:8000/v1/ingest"
+    depends_on:
+      oddleaf-engine:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:9091/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  oddleaf-engine:
+    build:
+      context: ..
+      dockerfile: engine/Dockerfile
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Local loopback-only sandbox mode. For ANY non-loopback deployment, switch to
+      # ODDLEAF_AUTH_MODE="local" + explicit ODDLEAF_*_TOKEN credentials and remove
+      # ODDLEAF_ALLOW_DOCKER_LOCAL_DEV.
+      ODDLEAF_AUTH_MODE: "dev-local"
+      ODDLEAF_ALLOW_DOCKER_LOCAL_DEV: "true"
+      ODDLEAF_WEBHOOK_URLS: "http://webhook-sink:8099/webhook"
+      ODDLEAF_ALERT_LOG_PATH: "/data/alerts.ndjson"
+      ODDLEAF_DB_PATH: "/data/oddleaf_state.db"
+      ODDLEAF_CONSOLE_DIST: "/app/console_dist"
+    volumes:
+      - engine_data:/data
+    depends_on:
+      - webhook-sink
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=2)"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  webhook-sink:
+    build:
+      context: ./webhook-sink
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8099:8099"
+    environment:
+      WEBHOOK_PORT: "8099"
+      WEBHOOK_LOG_PATH: "/data/webhooks.ndjson"
+    volumes:
+      - sink_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c 'import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8099/healthz\", timeout=2)' || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  engine_data:
+  sink_data:
